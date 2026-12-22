@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { site } from '@/lib/content';
 import {
   hydrateSoundPreference,
   isSoundEnabled,
@@ -82,7 +81,7 @@ function targetingLabel(distance: number, torpedo: number) {
   return 'STAY ON TARGET';
 }
 
-export function TrenchRun({ children }: { children: ReactNode }) {
+export function TrenchRun({ children, identityHidden = false }: { children: ReactNode; identityHidden?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const blobUrlRef = useRef<string | null>(null);
@@ -270,13 +269,14 @@ export function TrenchRun({ children }: { children: ReactNode }) {
         cyan: styles.getPropertyValue('--accent-cyan').trim() || '#5ce1ff',
         magenta: styles.getPropertyValue('--accent-magenta').trim() || '#ff7ad9',
         amber: styles.getPropertyValue('--accent-amber').trim() || '#ffc56b',
+        grid: document.documentElement.dataset.theme === 'light' ? '#0a4f5c' : (styles.getPropertyValue('--accent-cyan').trim() || '#5ce1ff'),
       };
     };
 
     const project = (x: number, z: number, roll: number) => {
       const depth = Math.max(0.04, z);
       const scale = 1 / depth;
-      const horizon = height * (modeRef.current === 'ambient' ? 0.86 : 0.42);
+      const horizon = height * (modeRef.current === 'ambient' ? 0.58 : 0.42);
       const px = width * 0.5 + (x + roll * 0.15) * scale * width * 0.18 + pointerX * (modeRef.current === 'ambient' ? 16 : 0);
       const py = horizon + (1 - depth) * (height - horizon) * 0.92 + pointerY * 4;
       return { x: px, y: py, scale };
@@ -319,7 +319,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       ctx.globalAlpha = 1;
 
       const roll = playing ? game.roll : pointerX * 0.08;
-      const horizon = height * (modeRef.current === 'ambient' ? 0.86 : 0.42) + pointerY * 3 + Math.min(scrollY, 40) * 0.015;
+      const horizon = height * (modeRef.current === 'ambient' ? 0.58 : 0.42) + pointerY * 3 + Math.min(scrollY, 40) * 0.015;
       const glow = ctx.createLinearGradient(0, horizon - 70, 0, horizon + 30);
       glow.addColorStop(0, 'transparent');
       glow.addColorStop(0.5, palette.cyan);
@@ -332,13 +332,14 @@ export function TrenchRun({ children }: { children: ReactNode }) {
 
       const scrollRate = playing ? 0.00055 * PACE : 0.00018;
       const scroll = reduceMotion ? 0 : (time * scrollRate) % 1;
-      ctx.strokeStyle = palette.cyan;
+      ctx.strokeStyle = palette.grid;
       ctx.lineWidth = 1;
+      const gridBase = document.documentElement.dataset.theme === 'light' ? 0.38 : 0.18;
       for (let i = 0; i < 16; i += 1) {
         const z = ((i / 16) + scroll) % 1;
         const left = project(-1.15, z, roll);
         const right = project(1.15, z, roll);
-        ctx.globalAlpha = 0.18 + (1 - z) * 0.45;
+        ctx.globalAlpha = gridBase + (1 - z) * 0.45;
         ctx.beginPath();
         ctx.moveTo(left.x, left.y - 90 * left.scale);
         ctx.lineTo(left.x, left.y);
@@ -923,8 +924,14 @@ export function TrenchRun({ children }: { children: ReactNode }) {
   };
   const exploreWork = () => {
     exit();
-    window.setTimeout(() => document.getElementById('work')?.scrollIntoView(), 0);
+    window.dispatchEvent(new Event('lws-open-work'));
   };
+
+  useEffect(() => {
+    const launch = () => openBriefing();
+    window.addEventListener('lws-launch-trench', launch);
+    return () => window.removeEventListener('lws-launch-trench', launch);
+  }, []);
 
   const locked = mode === 'playing' && hud.distance <= 2500;
   const stageActive = mode !== 'ambient';
@@ -942,27 +949,8 @@ export function TrenchRun({ children }: { children: ReactNode }) {
         aria-hidden={mode === 'ambient'}
         aria-label={mode === 'playing' ? 'Trench Run flight canvas' : undefined}
       />
-      {mode === 'ambient' ? (
-        <div className="page-width hero-copy">
-          {children}
-          <div className="hero-actions kinetic kinetic-5">
-            <button className="btn btn-primary trench-launch" type="button" onClick={openBriefing}>
-              Launch Trench Run
-            </button>
-            <a className="btn" href="#agent">
-              Ask Will’s Agent
-            </a>
-            <a className="text-link" href={site.links.linkedin}>
-              LinkedIn
-            </a>
-            <a className="text-link" href={site.links.github}>
-              GitHub
-            </a>
-            <a className="text-link" href={site.links.email}>
-              Email
-            </a>
-          </div>
-        </div>
+      {mode === 'ambient' && !identityHidden ? (
+        <div className="hero-copy horizon-identity">{children}</div>
       ) : null}
 
       {mode === 'briefing' ? (

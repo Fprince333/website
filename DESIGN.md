@@ -2,7 +2,7 @@
 
 ## World
 
-Modern accessible synthwave. Deep twilight surfaces, lavender-tinted ink, and restrained cyan / magenta / amber accents. Atmosphere lives only in the hero: a short perspective grid and a single horizon line. The rest of the page is editorial type on hairline rules. Body text stays high-contrast and unglowed. Controls are segmented or text links, not pill walls.
+Modern accessible synthwave. Deep twilight surfaces, lavender-tinted ink, and restrained cyan / magenta / amber accents. The homepage is a full-viewport horizon stage: perspective grid, horizon glow, and a bottom cockpit dock that opens Work, Ask Agent, Figma Lab, and Trench Run. Case-study pages stay editorial type on hairline rules. Body text stays high-contrast and unglowed.
 
 ## Themes
 
