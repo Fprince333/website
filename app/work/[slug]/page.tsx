@@ -40,16 +40,16 @@ export default async function CaseStudyPage({ params }: PageProps) {
             ← Selected work
           </a>
           <h1 className="case-title">{study.title}</h1>
-          <p style={{ marginTop: '1.25rem' }}>{study.summary}</p>
+          <p className="case-summary">{study.summary}</p>
         </div>
       </header>
       <div className="page-width prose">
-        <section className="placeholder" aria-labelledby="architecture-heading">
+        <section className="forthcoming" aria-labelledby="architecture-heading">
           <h2 id="architecture-heading">Architecture & Decisions</h2>
           <p>Full write-up coming next. This section will cover system boundaries, token architecture, and the decisions behind the work.</p>
         </section>
-        <section className="placeholder" aria-labelledby="outcomes-heading">
-          <h2 id="outcomes-heading">Outcomes & Visuals — full write-up coming next</h2>
+        <section className="forthcoming" aria-labelledby="outcomes-heading">
+          <h2 id="outcomes-heading">Outcomes & Visuals</h2>
           <p>Screens, diagrams, and outcome notes will be added in the full write-up. No metrics are claimed on this page beyond the verified summary above.</p>
         </section>
       </div>

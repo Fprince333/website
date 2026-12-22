@@ -2,7 +2,7 @@
 
 ## World
 
-Modern accessible synthwave. Deep twilight surfaces, lavender-tinted ink, and restrained cyan / magenta / amber accents. Atmosphere lives in a hero horizon glow, a short perspective grid, and hairline borders. Body text stays high-contrast and unglowed.
+Modern accessible synthwave. Deep twilight surfaces, lavender-tinted ink, and restrained cyan / magenta / amber accents. Atmosphere lives only in the hero: a short perspective grid and a single horizon line. The rest of the page is editorial type on hairline rules. Body text stays high-contrast and unglowed. Controls are segmented or text links, not pill walls.
 
 ## Themes
 
@@ -17,7 +17,7 @@ Modern accessible synthwave. Deep twilight surfaces, lavender-tinted ink, and re
 Semantic CSS custom properties cover surfaces, inks, borders, accents, status colors, spacing, radii, type, measure, and focus. Components consume tokens only.
 
 Night canvas `#0b0a14`, raised `#131122`, overlay `#1b1830`, ink `#f4f0ff`.
-Daylight canvas `#f3eee6`, raised `#fffaf4`, ink `#1a1430`.
+Daylight canvas `#f6f1e6`, raised `#fffdf8`, ink `#1c1433`.
 
 ## Type
 

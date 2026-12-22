@@ -26,13 +26,13 @@ export default function HomePage() {
             <a className="btn btn-primary" href="#work">
               Selected work
             </a>
-            <a className="btn btn-ghost" href={site.links.linkedin}>
+            <a className="text-link" href={site.links.linkedin}>
               LinkedIn
             </a>
-            <a className="btn btn-ghost" href={site.links.github}>
+            <a className="text-link" href={site.links.github}>
               GitHub
             </a>
-            <a className="btn btn-ghost" href={site.links.email}>
+            <a className="text-link" href={site.links.email}>
               Email
             </a>
           </div>
@@ -47,9 +47,10 @@ export default function HomePage() {
           </div>
           <div className="work-list">
             {caseStudies.map((study) => (
-              <a key={study.slug} className="work-card" href={`/work/${study.slug}/`}>
+              <a key={study.slug} className="work-item" href={`/work/${study.slug}/`}>
                 <h3>{study.title}</h3>
                 <p>{study.summary}</p>
+                <span className="work-open">Open</span>
               </a>
             ))}
           </div>

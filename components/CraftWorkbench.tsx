@@ -168,7 +168,7 @@ export function CraftWorkbench() {
         <div className="craft-controls">
           <fieldset className="control-group">
             <legend className="control-label">Theme</legend>
-            <div className="primitive-row">
+            <div className="segment" role="group" aria-label="Theme">
               {themeOptions.map((option) => (
                 <button
                   key={option}
@@ -184,7 +184,7 @@ export function CraftWorkbench() {
           </fieldset>
           <fieldset className="control-group">
             <legend className="control-label">Accent</legend>
-            <div className="primitive-row">
+            <div className="segment" role="group" aria-label="Accent">
               {accentOptions.map((option) => (
                 <button
                   key={option}
@@ -200,7 +200,7 @@ export function CraftWorkbench() {
           </fieldset>
           <fieldset className="control-group">
             <legend className="control-label">Density</legend>
-            <div className="primitive-row">
+            <div className="segment" role="group" aria-label="Density">
               {densityOptions.map((option) => (
                 <button
                   key={option}
@@ -253,14 +253,16 @@ export function CraftWorkbench() {
                 <tbody>
                   {tokens.map((token) => (
                     <tr key={token.name}>
-                      <td>
-                        <span className="swatch" style={{ background: `var(${token.name})` }} aria-hidden="true" />{' '}
-                        <code>{token.name}</code>
+                      <td data-label="Token">
+                        <span className="token-name">
+                          <span className="swatch" style={{ background: `var(${token.name})` }} aria-hidden="true" />
+                          <code>{token.name}</code>
+                        </span>
                       </td>
-                      <td>
+                      <td data-label="Value">
                         <code>{token.value || '—'}</code>
                       </td>
-                      <td className="mono">{token.contrast ?? '—'}</td>
+                      <td className="mono" data-label="Contrast">{token.contrast ?? '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -268,7 +270,7 @@ export function CraftWorkbench() {
             </div>
           ) : (
             <div role="tabpanel" id="panel-primitives" aria-labelledby="tab-primitives">
-              <div className="primitive-row" style={{ marginTop: '1rem' }}>
+              <div className="primitive-row">
                 <button type="button" className="btn btn-primary">
                   Primary action
                 </button>
@@ -287,7 +289,7 @@ export function CraftWorkbench() {
                   Open dialog
                 </button>
               </div>
-              <p className="hero-intro" style={{ marginTop: '1rem' }}>
+              <p className="primitive-note">
                 Tab through these controls to inspect focus rings. Escape closes the dialog and returns focus to the trigger.
               </p>
             </div>
