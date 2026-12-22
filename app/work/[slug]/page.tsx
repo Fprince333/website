@@ -35,9 +35,9 @@ export default async function CaseStudyPage({ params }: PageProps) {
   const next = caseStudies[(index + 1) % caseStudies.length];
 
   return (
-    <article>
-      <header className="case-hero">
-        <div className="page-width">
+    <article className="case-study">
+      <div className="hud-panel-frame case-frame">
+        <header className="case-hero">
           <a className="back-link" href="/#work">
             ← Selected work
           </a>
@@ -49,33 +49,33 @@ export default async function CaseStudyPage({ params }: PageProps) {
               <li key={item}>{item}</li>
             ))}
           </ul>
-        </div>
-      </header>
-      <div className="page-width prose">
-        <section aria-labelledby="context-heading">
-          <h2 id="context-heading">Context</h2>
-          {study.context.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-        </section>
-        <section aria-labelledby="approach-heading">
-          <h2 id="approach-heading">Architecture and approach</h2>
-          {study.approach.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-        </section>
-        <section aria-labelledby="outcomes-heading">
-          <h2 id="outcomes-heading">Outcomes</h2>
-          <ul className="case-outcomes">
-            {study.outcomes.map((item) => (
-              <li key={item}>{item}</li>
+        </header>
+        <div className="prose">
+          <section aria-labelledby="context-heading">
+            <h2 id="context-heading">Context</h2>
+            {study.context.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
             ))}
-          </ul>
-        </section>
-        <nav className="case-next" aria-label="More work">
-          <a href="/#work">All selected work</a>
-          <a href={`/work/${next.slug}/`}>Next: {next.title}</a>
-        </nav>
+          </section>
+          <section aria-labelledby="approach-heading">
+            <h2 id="approach-heading">Architecture and approach</h2>
+            {study.approach.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </section>
+          <section aria-labelledby="outcomes-heading">
+            <h2 id="outcomes-heading">Outcomes</h2>
+            <ul className="case-outcomes">
+              {study.outcomes.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </section>
+          <nav className="case-next" aria-label="More work">
+            <a href="/#work">All selected work</a>
+            <a href={`/work/${next.slug}/`}>Next: {next.title}</a>
+          </nav>
+        </div>
       </div>
     </article>
   );

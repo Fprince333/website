@@ -120,7 +120,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
   }, [mode]);
 
   useEffect(() => {
-    const locked = mode !== 'ambient';
+    const locked = mode === 'playing' || mode === 'won' || mode === 'lost';
     document.documentElement.classList.toggle('trench-locked', locked);
     document.body.classList.toggle('trench-locked', locked);
     if (locked) {
@@ -885,7 +885,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     primeVictoryVideo();
     modeRef.current = 'briefing';
     setMode('briefing');
-    playSound('click');
+    window.dispatchEvent(new Event('lws-trench-briefing'));
   };
   const startFlight = () => {
     unlockAudio();
@@ -899,6 +899,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
   const exit = () => {
     modeRef.current = 'ambient';
     setMode('ambient');
+    window.dispatchEvent(new Event('lws-trench-exit'));
   };
   const toggleSound = () => {
     const next = !isSoundEnabled();
@@ -929,12 +930,31 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
   useEffect(() => {
     const launch = () => openBriefing();
+    const closeBriefing = () => {
+      if (modeRef.current === 'briefing') exit();
+    };
     window.addEventListener('lws-launch-trench', launch);
-    return () => window.removeEventListener('lws-launch-trench', launch);
+    window.addEventListener('lws-close-trench', closeBriefing);
+    return () => {
+      window.removeEventListener('lws-launch-trench', launch);
+      window.removeEventListener('lws-close-trench', closeBriefing);
+    };
   }, []);
 
+  useEffect(() => {
+    if (mode !== 'briefing') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        exit();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mode]);
+
   const locked = mode === 'playing' && hud.distance <= 2500;
-  const stageActive = mode !== 'ambient';
+  const stageActive = mode === 'playing' || mode === 'won' || mode === 'lost';
 
   return (
     <div
@@ -954,7 +974,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       ) : null}
 
       {mode === 'briefing' ? (
-        <div className="trench-briefing hud-panel" role="dialog" aria-labelledby="briefing-title">
+        <div className="hud-panel trench-briefing" role="dialog" aria-modal="true" aria-labelledby="briefing-title">
           <div className="hud-panel-frame">
             <div className="hud-panel-bar">
               <h2 id="briefing-title">How to fly the trench</h2>

@@ -58,22 +58,50 @@ function ModuleIcon({ id }: { id: Panel | 'trench' }) {
 export function CockpitHome() {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [trenchBriefing, setTrenchBriefing] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const lastTrigger = useRef<HTMLButtonElement | null>(null);
   const leaveTimer = useRef<number | null>(null);
 
-  const motionMs = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180);
+  const retractMs = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 120);
+
+  const clearLeave = () => {
+    if (leaveTimer.current) window.clearTimeout(leaveTimer.current);
+    leaveTimer.current = null;
+    setLeaving(false);
+  };
+
+  const afterRetract = (hasOutgoing: boolean, next: () => void) => {
+    clearLeave();
+    const wait = hasOutgoing ? retractMs() : 0;
+    if (!wait) {
+      next();
+      return;
+    }
+    setLeaving(true);
+    leaveTimer.current = window.setTimeout(() => {
+      setLeaving(false);
+      next();
+    }, wait);
+  };
+
+  const showPanel = (next: Panel) => {
+    setPanel(next);
+    playSound('chime');
+    const hash = next === 'lab' ? '#triage' : `#${next}`;
+    if (window.location.hash !== hash) history.replaceState(null, '', hash);
+  };
 
   const openPanel = (next: Panel, trigger?: HTMLButtonElement | null) => {
     unlockAudio();
     playSound('click');
     if (trigger) lastTrigger.current = trigger;
-    if (leaveTimer.current) window.clearTimeout(leaveTimer.current);
-    setLeaving(false);
-    setPanel(next);
-    playSound('chime');
-    const hash = next === 'lab' ? '#triage' : `#${next}`;
-    if (window.location.hash !== hash) history.replaceState(null, '', hash);
+    if (trenchBriefing) {
+      window.dispatchEvent(new Event('lws-close-trench'));
+      setTrenchBriefing(false);
+    }
+    if (panel === next && !leaving) return;
+    afterRetract(Boolean(panel), () => showPanel(next));
   };
 
   const finishClose = () => {
@@ -86,23 +114,23 @@ export function CockpitHome() {
   const closePanel = () => {
     playSound('click');
     if (!panel || leaving) return;
-    const wait = motionMs();
-    if (!wait) {
-      finishClose();
-      return;
-    }
-    setLeaving(true);
-    leaveTimer.current = window.setTimeout(finishClose, wait);
+    afterRetract(true, finishClose);
   };
 
   const launchTrench = () => {
     unlockAudio();
     playSound('click');
-    if (leaveTimer.current) window.clearTimeout(leaveTimer.current);
-    setLeaving(false);
-    setPanel(null);
-    if (window.location.hash) history.replaceState(null, '', window.location.pathname);
-    window.dispatchEvent(new Event('lws-launch-trench'));
+    if (trenchBriefing) {
+      window.dispatchEvent(new Event('lws-close-trench'));
+      setTrenchBriefing(false);
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      return;
+    }
+    afterRetract(Boolean(panel), () => {
+      setPanel(null);
+      if (window.location.hash) history.replaceState(null, '', window.location.pathname);
+      window.dispatchEvent(new Event('lws-launch-trench'));
+    });
   };
 
   useEffect(() => {
@@ -110,10 +138,22 @@ export function CockpitHome() {
     syncHash();
     window.addEventListener('hashchange', syncHash);
     const openWork = () => setPanel('work');
+    const onBriefing = () => {
+      setTrenchBriefing(true);
+      setPanel(null);
+    };
+    const onExit = () => {
+      setTrenchBriefing(false);
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    };
     window.addEventListener('lws-open-work', openWork);
+    window.addEventListener('lws-trench-briefing', onBriefing);
+    window.addEventListener('lws-trench-exit', onExit);
     return () => {
       window.removeEventListener('hashchange', syncHash);
       window.removeEventListener('lws-open-work', openWork);
+      window.removeEventListener('lws-trench-briefing', onBriefing);
+      window.removeEventListener('lws-trench-exit', onExit);
     };
   }, []);
 
@@ -134,7 +174,7 @@ export function CockpitHome() {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      if (document.body.classList.contains('trench-locked')) return;
+      if (document.body.classList.contains('trench-locked') || trenchBriefing) return;
       if (event.key === '1') openPanel('work');
       if (event.key === '2') openPanel('agent');
       if (event.key === '3') openPanel('lab');
@@ -142,14 +182,14 @@ export function CockpitHome() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [trenchBriefing]);
 
   const title = panel === 'work' ? 'Selected work' : panel === 'agent' ? 'Ask Will’s Agent' : 'Figma Lab';
 
   return (
     <div className="cockpit-home">
       <section className="hero" aria-labelledby="hero-name">
-        <TrenchRun identityHidden={panel !== null}>
+        <TrenchRun identityHidden={panel !== null || trenchBriefing}>
           <p className="horizon-kicker">DESIGN SYSTEMS · FRONTEND PLATFORM · APPLIED AI</p>
           <h1 id="hero-name">Will Smith</h1>
           <p className="horizon-line">
@@ -216,34 +256,40 @@ export function CockpitHome() {
       ) : null}
 
       <nav className="cockpit-dock" aria-label="Cockpit command deck">
-        {modules.map((module) => {
-          const active = module.id !== 'trench' && panel === module.id;
-          return (
-            <button
-              key={module.id}
-              type="button"
-              className={active ? 'dock-key is-active' : 'dock-key'}
-              aria-pressed={module.id === 'trench' ? undefined : active}
-              aria-keyshortcuts={module.shortcut}
-              onMouseEnter={() => playSound('hover')}
-              onClick={(event) => {
-                if (module.id === 'trench') {
-                  launchTrench();
-                  return;
-                }
-                if (panel === module.id) {
-                  closePanel();
-                  return;
-                }
-                openPanel(module.id, event.currentTarget);
-              }}
-            >
-              <span className="dock-light" aria-hidden="true" />
-              <ModuleIcon id={module.id} />
-              <span className="dock-label">{module.label}</span>
-            </button>
-          );
-        })}
+        <div className="cockpit-dock-keys">
+          {modules.map((module) => {
+            const active = trenchBriefing ? module.id === 'trench' : module.id !== 'trench' && panel === module.id;
+            return (
+              <button
+                key={module.id}
+                type="button"
+                className={active ? 'dock-key is-active' : 'dock-key'}
+                aria-pressed={active}
+                aria-keyshortcuts={module.shortcut}
+                onMouseEnter={() => playSound('hover')}
+                onPointerDown={(event) => event.currentTarget.classList.add('is-pressed')}
+                onPointerUp={(event) => event.currentTarget.classList.remove('is-pressed')}
+                onPointerLeave={(event) => event.currentTarget.classList.remove('is-pressed')}
+                onPointerCancel={(event) => event.currentTarget.classList.remove('is-pressed')}
+                onClick={(event) => {
+                  if (module.id === 'trench') {
+                    launchTrench();
+                    return;
+                  }
+                  if (panel === module.id) {
+                    closePanel();
+                    return;
+                  }
+                  openPanel(module.id, event.currentTarget);
+                }}
+              >
+                <span className="dock-light" aria-hidden="true" />
+                <ModuleIcon id={module.id} />
+                <span className="dock-label">{module.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </nav>
     </div>
   );

@@ -235,6 +235,8 @@ h3 { font-size: 1.25rem; }
   text-decoration: none;
   font-weight: 600;
   letter-spacing: -0.03em;
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 
 .wordmark span {
@@ -522,6 +524,23 @@ body.trench-locked {
     flex-direction: column;
     align-items: flex-start;
   }
+
+  .trench-hint {
+    bottom: calc(9.6rem + env(safe-area-inset-bottom));
+    padding-inline: 0.4rem;
+  }
+
+  .prompt-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .prompt-chip {
+    min-height: 2.75rem;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.72rem;
+    line-height: 1.25;
+  }
 }
 
 .shield-row {
@@ -574,16 +593,14 @@ body.trench-locked {
   min-height: 2.75rem;
 }
 
-.trench-briefing.hud-panel {
-  position: absolute;
-  z-index: 5;
-  inset: calc(0.8rem + env(safe-area-inset-top)) 0.7rem calc(0.8rem + env(safe-area-inset-bottom));
-  pointer-events: none;
+.trench-briefing .hud-panel-body {
+  display: grid;
+  align-content: center;
+  gap: 1.15rem;
 }
 
-.trench-briefing .hud-panel-frame {
-  width: 100%;
-  align-self: stretch;
+.trench-briefing .trench-legend {
+  gap: 0.9rem;
 }
 
 .trench-legend {
@@ -667,7 +684,7 @@ body.trench-locked {
   position: absolute;
   left: 1rem;
   right: 1rem;
-  bottom: calc(4.6rem + env(safe-area-inset-bottom));
+  bottom: calc(8.8rem + env(safe-area-inset-bottom));
   margin: 0;
   text-align: center;
   font-family: var(--font-mono);
@@ -915,17 +932,24 @@ body.trench-locked {
   left: 50%;
   bottom: calc(0.85rem + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1px;
   width: min(calc(100% - 1.25rem), 36rem);
   padding: 1px;
+  overflow: hidden;
   border: 1px solid transparent;
   background:
     linear-gradient(color-mix(in srgb, var(--surface-overlay) 88%, transparent), color-mix(in srgb, var(--surface-overlay) 88%, transparent)) padding-box,
     linear-gradient(90deg, var(--accent-cyan), var(--accent-magenta)) border-box;
   backdrop-filter: blur(14px);
   clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+}
+
+.cockpit-dock-keys {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--surface-overlay) 88%, transparent);
+  clip-path: polygon(11px 0, calc(100% - 11px) 0, 100% 11px, 100% calc(100% - 11px), calc(100% - 11px) 100%, 11px 100%, 0 calc(100% - 11px), 0 11px);
 }
 
 .dock-key {
@@ -936,7 +960,7 @@ body.trench-locked {
   align-content: center;
   gap: 0.18rem;
   padding: 0.35rem 0.2rem 0.4rem;
-  border: 0;
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 22%, transparent);
   background: color-mix(in srgb, var(--surface-canvas) 42%, transparent);
   color: var(--ink);
   cursor: pointer;
@@ -945,8 +969,20 @@ body.trench-locked {
 
 .dock-key:hover,
 .dock-key.is-active {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: var(--accent-cyan);
+  background: color-mix(in srgb, var(--accent-cyan) 14%, transparent);
   color: var(--ink);
+}
+
+.dock-key:active,
+.dock-key.is-pressed {
+  border-color: var(--accent-cyan);
+  background: color-mix(in srgb, var(--accent-cyan) 32%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--accent-cyan),
+    0 0 14px color-mix(in srgb, var(--accent-cyan) 55%, transparent),
+    0 0 18px color-mix(in srgb, var(--accent-magenta) 28%, transparent);
+  transform: translateY(1px);
 }
 
 .dock-label {
@@ -978,11 +1014,6 @@ body.trench-locked {
   pointer-events: none;
 }
 
-.trench-briefing.hud-panel {
-  position: absolute;
-  z-index: 5;
-  inset: calc(0.8rem + env(safe-area-inset-top)) 0.7rem calc(0.8rem + env(safe-area-inset-bottom));
-}
 
 .hud-panel-frame {
   pointer-events: auto;
@@ -1020,6 +1051,32 @@ body.trench-locked {
   color: var(--ink);
   font: inherit;
   cursor: pointer;
+}
+
+.hud-close:active,
+.btn:active,
+.prompt-chip:active {
+  border-color: var(--accent-cyan);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent-cyan) 70%, transparent),
+    0 0 12px color-mix(in srgb, var(--accent-cyan) 40%, transparent);
+}
+
+.case-study {
+  padding: 1rem 0.7rem 2rem;
+}
+
+.case-frame {
+  display: block;
+  width: min(100%, var(--page));
+  margin-inline: auto;
+  overflow: hidden;
+}
+
+.case-frame .case-hero,
+.case-frame .prose {
+  padding-left: 1rem;
+  padding-right: 1rem;
 }
 
 .victory-screen {
@@ -1086,8 +1143,13 @@ body.trench-locked {
     linear-gradient(90deg, #0e7490, #9b1468) border-box;
 }
 
+:root[data-theme="light"] .cockpit-dock-keys {
+  background: #fffdf8;
+  clip-path: polygon(11px 0, calc(100% - 11px) 0, 100% 11px, 100% calc(100% - 11px), calc(100% - 11px) 100%, 11px 100%, 0 calc(100% - 11px), 0 11px);
+}
+
 :root[data-theme="light"] .dock-key {
-  background: color-mix(in srgb, #fffdf8 78%, transparent);
+  background: #fffdf8;
 }
 
 
@@ -1438,7 +1500,7 @@ body.trench-locked {
 }
 
 .case-hero {
-  padding: var(--space-8) 0 var(--space-6);
+  padding: var(--space-6) 0 var(--space-6);
   border-bottom: 1px solid var(--border);
 }
 
@@ -1556,14 +1618,15 @@ body.trench-locked {
 
 @media (max-width: 720px) {
   .site-header-inner {
-    flex-wrap: wrap;
-    padding: 0.45rem 0;
-    gap: 0.35rem 0.75rem;
+    flex-wrap: nowrap;
+    padding: 0.2rem 0;
+    gap: 0.35rem 0.55rem;
   }
 
   .nav {
-    width: 100%;
-    justify-content: space-between;
+    width: auto;
+    justify-content: flex-end;
+    gap: 0.35rem;
   }
 
   .hero {
@@ -1593,6 +1656,16 @@ body.trench-locked {
 
   .nav-contact a {
     font-size: 0.74rem;
+  }
+
+  .site-header:not(.is-cockpit) .nav a {
+    font-size: 0.78rem;
+  }
+
+  .site-header:not(.is-cockpit) .theme-toggle,
+  .site-header:not(.is-cockpit) .icon-toggle {
+    min-width: 2.75rem;
+    padding-inline: 0.45rem;
   }
 
   .horizon-identity {
@@ -1719,10 +1792,9 @@ body.trench-locked {
 
 .agent-console-head {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
 }
 
 .agent-kicker,
@@ -1749,6 +1821,20 @@ body.trench-locked {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+@media (max-width: 720px) {
+  .prompt-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .prompt-chip {
+    min-height: 2.75rem;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.72rem;
+    line-height: 1.25;
+  }
 }
 
 .prompt-chip,
@@ -1988,12 +2074,12 @@ body.trench-locked {
     transform: translateY(1px) scale(0.985);
   }
 
-  .hud-panel-frame {
-    animation: hud-deploy 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  .hud-panel .hud-panel-frame {
+    animation: hud-deploy 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .hud-panel.is-leaving .hud-panel-frame {
-    animation: hud-retract 180ms ease both;
+    animation: hud-retract 120ms ease both;
   }
 }
 

@@ -21,20 +21,10 @@ async function ask(question: string): Promise<AgentPayload> {
         card: null,
       };
     }
-    if (!response.ok) {
-      const fallback = answerLocally(question);
-      return {
-        ...fallback,
-        answer: `The live agent is unavailable (${response.status}). ${fallback.answer}`,
-      };
-    }
+    if (!response.ok) return answerLocally(question);
     return (await response.json()) as AgentPayload;
   } catch {
-    const fallback = answerLocally(question);
-    return {
-      ...fallback,
-      answer: `The live agent could not be reached. ${fallback.answer}`,
-    };
+    return answerLocally(question);
   }
 }
 
@@ -46,12 +36,29 @@ export function AskAgent() {
   const [streamed, setStreamed] = useState('');
   const [openTrace, setOpenTrace] = useState<string | null>(null);
   const runId = useRef(0);
+  const outputRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return () => {
       runId.current += 1;
     };
   }, []);
+
+  useEffect(() => {
+    if (!payload || !outputRef.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.querySelector('.agent-answer') ?? outputRef.current;
+      if (!(target instanceof HTMLElement)) return;
+      const body = target.closest('.hud-panel-body');
+      if (body instanceof HTMLElement) {
+        const top = target.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+        body.scrollTo({ top: Math.max(0, top - 8), behavior: 'smooth' });
+        return;
+      }
+      target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [payload, phase]);
 
   async function run(nextQuestion: string) {
     const trimmed = nextQuestion.trim();
@@ -88,11 +95,7 @@ export function AskAgent() {
   return (
     <div className="agent-console">
       <div className="agent-console-head">
-        <p className="agent-kicker">Ask Will’s Agent</p>
-        {payload?.mode === 'preview' ? (
-          <p className="status-pill">Preview mode · Add API key in Netlify for live LLM</p>
-        ) : null}
-        {payload?.mode === 'live' ? <p className="status-pill">Live model</p> : null}
+        <p className="status-pill">{payload?.mode === 'live' ? 'Live model' : 'Grounded answers'}</p>
       </div>
 
       <div className="prompt-row">
@@ -135,7 +138,7 @@ export function AskAgent() {
       </form>
 
       {payload ? (
-        <div className="agent-output" aria-live="polite">
+        <div className="agent-output" ref={outputRef} aria-live="polite">
           <div className="trace-list">
             {payload.traces.slice(0, visibleTraces).map((trace) => (
               <div key={trace.id} className="trace-pill">
