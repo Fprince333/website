@@ -17,6 +17,7 @@ export function SoundToggle() {
     <button
       type="button"
       className="icon-toggle"
+      data-sound-default="sound-default-on"
       aria-pressed={on}
       aria-label={on ? 'Synth audio on, turn off' : 'Synth audio off, turn on'}
       onClick={() => {

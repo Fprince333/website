@@ -1,5 +1,4 @@
 const SOUND_KEY = 'lws-sound';
-const SOUND_DEFAULT = 'sound-default-on';
 
 type SoundName =
   | 'hover'
@@ -31,7 +30,6 @@ function getContext() {
 
 export function readSoundPreference() {
   if (typeof window === 'undefined') return true;
-  if (SOUND_DEFAULT !== 'sound-default-on') return false;
   return localStorage.getItem(SOUND_KEY) !== 'off';
 }
 
