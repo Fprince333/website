@@ -201,6 +201,7 @@ export function CockpitHome() {
       {panel ? (
         <div className={leaving ? 'hud-panel is-leaving' : 'hud-panel'} role="dialog" aria-modal="true" aria-labelledby="hud-title">
           <div className="hud-panel-frame" key={panel}>
+            <div className="hud-panel-surface">
             <div className="hud-panel-bar">
               <h2 id="hud-title">{title}</h2>
               <button ref={closeRef} className="hud-close" type="button" onClick={closePanel}>
@@ -250,6 +251,7 @@ export function CockpitHome() {
                   <TriageSandbox />
                 </>
               ) : null}
+            </div>
             </div>
           </div>
         </div>

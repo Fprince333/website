@@ -934,13 +934,9 @@ body.trench-locked {
   transform: translateX(-50%);
   width: min(calc(100% - 1.25rem), 36rem);
   padding: 1px;
-  overflow: hidden;
-  border: 1px solid transparent;
-  background:
-    linear-gradient(color-mix(in srgb, var(--surface-overlay) 88%, transparent), color-mix(in srgb, var(--surface-overlay) 88%, transparent)) padding-box,
-    linear-gradient(90deg, var(--accent-cyan), var(--accent-magenta)) border-box;
-  backdrop-filter: blur(14px);
-  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+  border: 0;
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-magenta));
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
 }
 
 .cockpit-dock-keys {
@@ -948,8 +944,9 @@ body.trench-locked {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--surface-overlay) 88%, transparent);
-  clip-path: polygon(11px 0, calc(100% - 11px) 0, 100% 11px, 100% calc(100% - 11px), calc(100% - 11px) 100%, 11px 100%, 0 calc(100% - 11px), 0 11px);
+  background: color-mix(in srgb, var(--border) 80%, transparent);
+  backdrop-filter: blur(14px);
+  clip-path: polygon(9.5px 0, calc(100% - 9.5px) 0, 100% 9.5px, 100% calc(100% - 9.5px), calc(100% - 9.5px) 100%, 9.5px 100%, 0 calc(100% - 9.5px), 0 9.5px);
 }
 
 .dock-key {
@@ -960,8 +957,8 @@ body.trench-locked {
   align-content: center;
   gap: 0.18rem;
   padding: 0.35rem 0.2rem 0.4rem;
-  border: 1px solid color-mix(in srgb, var(--accent-cyan) 22%, transparent);
-  background: color-mix(in srgb, var(--surface-canvas) 42%, transparent);
+  border: 0;
+  background: color-mix(in srgb, var(--surface-overlay) 92%, transparent);
   color: var(--ink);
   cursor: pointer;
   font: inherit;
@@ -1019,14 +1016,20 @@ body.trench-locked {
   pointer-events: auto;
   min-height: 0;
   display: grid;
+  padding: 1px;
+  border: 0;
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-magenta));
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+}
+
+.hud-panel-surface {
+  min-height: 0;
+  display: grid;
   grid-template-rows: auto 1fr;
   overflow: hidden;
-  border: 1px solid transparent;
-  background:
-    linear-gradient(color-mix(in srgb, var(--surface-raised) 94%, transparent), color-mix(in srgb, var(--surface-raised) 94%, transparent)) padding-box,
-    linear-gradient(90deg, var(--accent-cyan), var(--accent-magenta)) border-box;
+  background: color-mix(in srgb, var(--surface-raised) 94%, transparent);
   backdrop-filter: blur(16px);
-  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+  clip-path: polygon(9.5px 0, calc(100% - 9.5px) 0, 100% 9.5px, 100% calc(100% - 9.5px), calc(100% - 9.5px) 100%, 9.5px 100%, 0 calc(100% - 9.5px), 0 9.5px);
 }
 
 .hud-panel-bar {
@@ -1070,7 +1073,10 @@ body.trench-locked {
   display: block;
   width: min(100%, var(--page));
   margin-inline: auto;
-  overflow: hidden;
+}
+
+.case-frame .hud-panel-surface {
+  display: block;
 }
 
 .case-frame .case-hero,
@@ -1138,16 +1144,11 @@ body.trench-locked {
 
 :root[data-theme="light"] .cockpit-dock,
 :root[data-theme="light"] .hud-panel-frame {
-  background:
-    linear-gradient(color-mix(in srgb, var(--surface-raised) 90%, transparent), color-mix(in srgb, var(--surface-raised) 90%, transparent)) padding-box,
-    linear-gradient(90deg, #0e7490, #9b1468) border-box;
+  background: linear-gradient(90deg, #0e7490, #9b1468);
 }
 
-:root[data-theme="light"] .cockpit-dock-keys {
-  background: #fffdf8;
-  clip-path: polygon(11px 0, calc(100% - 11px) 0, 100% 11px, 100% calc(100% - 11px), calc(100% - 11px) 100%, 11px 100%, 0 calc(100% - 11px), 0 11px);
-}
-
+:root[data-theme="light"] .hud-panel-surface,
+:root[data-theme="light"] .cockpit-dock-keys,
 :root[data-theme="light"] .dock-key {
   background: #fffdf8;
 }

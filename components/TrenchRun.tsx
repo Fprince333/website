@@ -976,6 +976,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       {mode === 'briefing' ? (
         <div className="hud-panel trench-briefing" role="dialog" aria-modal="true" aria-labelledby="briefing-title">
           <div className="hud-panel-frame">
+            <div className="hud-panel-surface">
             <div className="hud-panel-bar">
               <h2 id="briefing-title">How to fly the trench</h2>
               <button className="hud-close" type="button" onClick={exit}>
@@ -1016,6 +1017,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
               <button className="btn trench-sound" type="button" aria-pressed={soundOn} onClick={toggleSound}>
                 {soundOn ? 'Sound On' : 'Sound Off'}
               </button>
+            </div>
             </div>
             </div>
           </div>
@@ -1067,6 +1069,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         aria-hidden={mode !== 'won'}
       >
         <div className="hud-panel-frame victory-frame">
+          <div className="hud-panel-surface">
           <div className="hud-panel-bar">
             <h2 id="victory-title">ONE IN A MILLION</h2>
             <button className="hud-close" type="button" onClick={exit}>
@@ -1147,12 +1150,14 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
             </button>
           </div>
           </div>
+          </div>
         </div>
         </div>
 
       {mode === 'lost' ? (
         <div className="trench-overlay" role="dialog" aria-labelledby="defeat-title">
           <div className="hud-panel-frame defeat-frame">
+            <div className="hud-panel-surface">
             <div className="hud-panel-bar">
               <h2 id="defeat-title">Try Again</h2>
               <button className="hud-close" type="button" onClick={exit}>
@@ -1169,6 +1174,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
                   Back to Portfolio
                 </button>
               </div>
+            </div>
             </div>
           </div>
         </div>

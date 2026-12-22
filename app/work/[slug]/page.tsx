@@ -37,6 +37,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
   return (
     <article className="case-study">
       <div className="hud-panel-frame case-frame">
+        <div className="hud-panel-surface">
         <header className="case-hero">
           <a className="back-link" href="/#work">
             ← Selected work
@@ -75,6 +76,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
             <a href="/#work">All selected work</a>
             <a href={`/work/${next.slug}/`}>Next: {next.title}</a>
           </nav>
+        </div>
         </div>
       </div>
     </article>
