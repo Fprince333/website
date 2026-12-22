@@ -1,5 +1,5 @@
 [build]
-  command   = "corepack enable && rm -rf .next out node_modules/.cache && yarn build && grep -R -q 'How to fly the trench' out"
+  command   = "corepack enable && rm -rf .next out node_modules/.cache && yarn build && grep -R -q 'How to fly the trench' out && mkdir -p out/audio && cp public/audio/great-shot-kid.mp3 out/audio/great-shot-kid.mp3 && test \"$(stat -c%s out/audio/great-shot-kid.mp3)\" = \"100894\""
   publish   = "out"
 
 [functions]
