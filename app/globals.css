@@ -376,6 +376,7 @@ main {
 }
 
 .trench-stage.is-active .hero-canvas {
+  z-index: 1;
   pointer-events: auto;
   touch-action: none;
 }
@@ -388,7 +389,7 @@ main {
 .trench-overlay {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 4;
   pointer-events: none;
 }
 
@@ -441,9 +442,18 @@ main {
   left: 1rem;
   right: 1rem;
   bottom: 1rem;
+  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
+  pointer-events: auto;
+}
+
+.trench-fire {
+  position: relative;
+  z-index: 6;
+  pointer-events: auto;
+  touch-action: manipulation;
 }
 
 .trench-fire,

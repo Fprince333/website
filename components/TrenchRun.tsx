@@ -21,7 +21,7 @@ type Obstacle = {
   hit: boolean;
 };
 
-type Bolt = { x: number; z: number };
+type Bolt = { x: number; z: number; wing: number };
 type Particle = { x: number; y: number; vx: number; vy: number; life: number; color: string };
 
 type Game = {
@@ -40,6 +40,8 @@ type Game = {
   lockBeep: number;
   torpedo: number;
   flash: number;
+  muzzle: number;
+  lastShot: number;
 };
 
 const RUN_SECONDS = 40;
@@ -62,6 +64,8 @@ function createGame(): Game {
     lockBeep: 0,
     torpedo: 0,
     flash: 0,
+    muzzle: 0,
+    lastShot: 0,
   };
 }
 
@@ -290,11 +294,27 @@ export function TrenchRun({ children }: { children: ReactNode }) {
         }
       }
 
-      ctx.strokeStyle = palette.cyan;
-      ctx.fillStyle = palette.cyan;
       for (const bolt of game.bolts) {
         const point = project(bolt.x, bolt.z, roll);
-        ctx.fillRect(point.x - 2, point.y - 10, 3, 12);
+        const length = 16 + point.scale * 10;
+        ctx.save();
+        ctx.shadowColor = '#5cffb0';
+        ctx.shadowBlur = 16;
+        ctx.strokeStyle = '#5cffb0';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(point.x, point.y + length * 0.35);
+        ctx.lineTo(point.x, point.y - length);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#f4fff8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(point.x, point.y + length * 0.2);
+        ctx.lineTo(point.x, point.y - length * 0.85);
+        ctx.stroke();
+        ctx.restore();
       }
 
       if (game.distance <= 2500) {
@@ -335,13 +355,22 @@ export function TrenchRun({ children }: { children: ReactNode }) {
 
       if (game.torpedo > 0) {
         const t = 1 - game.torpedo;
-        const left = project(-0.12, 0.2 + t * 0.6, roll);
-        const right = project(0.12, 0.2 + t * 0.6, roll);
+        const left = project(-0.16 + t * 0.16, 0.18 + t * 0.62, roll);
+        const right = project(0.16 - t * 0.16, 0.18 + t * 0.62, roll);
+        ctx.save();
+        ctx.shadowColor = palette.amber;
+        ctx.shadowBlur = 18;
         ctx.fillStyle = palette.amber;
         ctx.beginPath();
-        ctx.arc(left.x, left.y - 20, 4, 0, Math.PI * 2);
-        ctx.arc(right.x, right.y - 20, 4, 0, Math.PI * 2);
+        ctx.arc(left.x, left.y - 18, 6, 0, Math.PI * 2);
+        ctx.arc(right.x, right.y - 18, 6, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = '#fff8e8';
+        ctx.beginPath();
+        ctx.arc(left.x, left.y - 18, 2.4, 0, Math.PI * 2);
+        ctx.arc(right.x, right.y - 18, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
 
       const ship = project(game.playerX, 0.12, roll);
@@ -358,6 +387,20 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       ctx.closePath();
       ctx.stroke();
       ctx.restore();
+
+      if (game.muzzle > 0) {
+        const shipFlash = project(game.playerX, 0.12, roll);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, game.muzzle * 8);
+        ctx.fillStyle = '#f4fff8';
+        ctx.shadowColor = '#5cffb0';
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(shipFlash.x - 16, Math.min(height - 36, shipFlash.y) - 4, 7, 0, Math.PI * 2);
+        ctx.arc(shipFlash.x + 16, Math.min(height - 36, shipFlash.y) - 4, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       for (const particle of game.particles) {
         ctx.globalAlpha = Math.max(0, particle.life * 2);
@@ -406,6 +449,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       }
       game.invuln = Math.max(0, game.invuln - dt);
       game.flash = Math.max(0, game.flash - dt);
+      game.muzzle = Math.max(0, game.muzzle - dt);
       game.spawnIn -= dt;
 
       if (game.distance > 2500 && game.spawnIn <= 0) {
@@ -419,7 +463,10 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       for (const obstacle of game.obstacles) obstacle.z -= dt * approach;
       game.obstacles = game.obstacles.filter((obstacle) => obstacle.z > 0.02);
 
-      for (const bolt of game.bolts) bolt.z -= dt * 1.15;
+      for (const bolt of game.bolts) {
+        bolt.z -= dt * 1.15;
+        bolt.x += (0 - bolt.x) * Math.min(1, dt * 1.8);
+      }
       game.bolts = game.bolts.filter((bolt) => bolt.z > 0.05);
       for (const bolt of game.bolts) {
         for (const obstacle of game.obstacles) {
@@ -501,13 +548,20 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       if (modeRef.current !== 'playing') return;
       unlockAudio();
       const game = gameRef.current;
+      const now = performance.now();
+      if (now - game.lastShot < 150) return;
       if (game.torpedo > 0) return;
+      game.lastShot = now;
+      game.muzzle = 0.12;
       if (game.distance <= 2500) {
         game.torpedo = 1;
         playSound('torpedo');
         return;
       }
-      game.bolts.push({ x: game.playerX - 0.08, z: 0.2 }, { x: game.playerX + 0.08, z: 0.2 });
+      game.bolts.push(
+        { x: game.playerX - 0.16, z: 0.2, wing: -1 },
+        { x: game.playerX + 0.16, z: 0.2, wing: 1 },
+      );
       playSound('laser');
     };
 
@@ -548,10 +602,23 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       }
       steerFromEvent(event.clientX);
     };
+    let tapStart: { x: number; y: number; time: number } | null = null;
     const onPointerDown = (event: PointerEvent) => {
       if (modeRef.current !== 'playing') return;
       canvas.setPointerCapture(event.pointerId);
+      tapStart = { x: event.clientX, y: event.clientY, time: performance.now() };
       steerFromEvent(event.clientX);
+    };
+    const onPointerUp = (event: PointerEvent) => {
+      if (modeRef.current !== 'playing' || !tapStart) return;
+      const dx = event.clientX - tapStart.x;
+      const dy = event.clientY - tapStart.y;
+      const elapsed = performance.now() - tapStart.time;
+      tapStart = null;
+      if (Math.hypot(dx, dy) < 14 && elapsed < 300) fire();
+    };
+    const onPointerCancel = () => {
+      tapStart = null;
     };
     const onScroll = () => {
       scrollY = window.scrollY;
@@ -566,6 +633,8 @@ export function TrenchRun({ children }: { children: ReactNode }) {
     window.addEventListener('scroll', onScroll, { passive: true });
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerCancel);
 
     const api = {
       start: () => {
@@ -575,6 +644,8 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       },
       win: () => finish('won'),
       fire,
+      bolts: () => gameRef.current.bolts.length,
+      torpedo: () => gameRef.current.torpedo,
     };
     (window as Window & { __trenchRun?: typeof api }).__trenchRun = api;
 
@@ -587,6 +658,8 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       window.removeEventListener('scroll', onScroll);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerCancel);
     };
   }, []);
 
@@ -610,6 +683,13 @@ export function TrenchRun({ children }: { children: ReactNode }) {
   const toggleSound = () => {
     const next = !isSoundEnabled();
     void setSoundEnabled(next);
+  };
+  const lastControlFire = useRef(0);
+  const fireFromControl = () => {
+    const now = performance.now();
+    if (now - lastControlFire.current < 280) return;
+    lastControlFire.current = now;
+    (window as Window & { __trenchRun?: { fire: () => void } }).__trenchRun?.fire();
   };
   const replayVictory = () => {
     if (!isSoundEnabled()) void setSoundEnabled(true);
@@ -671,7 +751,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
               <li>
                 <span className="legend-mark legend-target" aria-hidden="true" />
                 <span>
-                  <strong>Amber targets</strong> Blast with FIRE / Space.
+                  <strong>Amber targets</strong> Tap the screen or FIRE / Space to blast them.
                 </span>
               </li>
               <li>
@@ -709,7 +789,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
             <p>{hud.label}</p>
           </div>
           <p className={locked ? 'trench-hint is-locked' : 'trench-hint'}>
-            {locked ? 'TARGET LOCKED — TAP FIRE!' : 'Drag to steer · Dodge magenta · Shoot amber'}
+            {locked ? 'TARGET LOCKED — TAP FIRE!' : 'Drag to steer · Tap to fire · Dodge magenta · Shoot amber'}
           </p>
           <div className="trench-hud-controls">
             <button type="button" className="btn" aria-pressed={soundOn} onClick={toggleSound}>
@@ -718,7 +798,12 @@ export function TrenchRun({ children }: { children: ReactNode }) {
             <button
               type="button"
               className={locked ? 'btn btn-primary trench-fire is-locked' : 'btn trench-fire'}
-              onClick={() => (window as Window & { __trenchRun?: { fire: () => void } }).__trenchRun?.fire()}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                fireFromControl();
+              }}
+              onClick={() => fireFromControl()}
             >
               Fire
             </button>
