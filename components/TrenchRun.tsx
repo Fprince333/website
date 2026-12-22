@@ -97,7 +97,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       stopVictoryAudio();
       return;
     }
-    void playVictoryAudio();
+    playVictoryAudio();
     return () => stopVictoryAudio();
   }, [mode]);
 
@@ -499,7 +499,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
 
     const fire = () => {
       if (modeRef.current !== 'playing') return;
-      void unlockAudio();
+      unlockAudio();
       const game = gameRef.current;
       if (game.torpedo > 0) return;
       if (game.distance <= 2500) {
@@ -596,7 +596,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
     playSound('click');
   };
   const startFlight = () => {
-    void unlockAudio();
+    unlockAudio();
     gameRef.current = createGame();
     modeRef.current = 'playing';
     setMode('playing');
@@ -612,8 +612,8 @@ export function TrenchRun({ children }: { children: ReactNode }) {
     void setSoundEnabled(next);
   };
   const replayVictory = () => {
-    if (!isSoundEnabled()) void setSoundEnabled(true).then(() => playVictoryAudio());
-    else void playVictoryAudio();
+    if (!isSoundEnabled()) void setSoundEnabled(true);
+    playVictoryAudio();
   };
 
   const locked = mode === 'playing' && hud.distance <= 2500;
