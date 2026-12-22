@@ -364,7 +364,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       if (!playing) return;
 
       for (const obstacle of game.obstacles) {
-        if (obstacle.hit) continue;
+        if (obstacle.hit || obstacle.z < 0.15) continue;
         const point = project(obstacle.lane, obstacle.z, roll);
         const size = 20 * point.scale;
         if (obstacle.kind === 'turret') {
@@ -385,52 +385,31 @@ export function TrenchRun({ children }: { children: ReactNode }) {
           ctx.lineTo(point.x, point.y + size * 0.15);
           ctx.stroke();
         } else {
+          ctx.strokeStyle = palette.magenta;
+          ctx.fillStyle = palette.magenta;
+          ctx.lineWidth = 2;
           const left = point.x - size * 1.15;
           const top = point.y - size * 1.35;
           const gateW = size * 2.3;
           const gateH = size * 1.7;
-          const bevel = Math.max(2.5, gateW * 0.12);
+          ctx.strokeRect(left, top, gateW, gateH);
           ctx.save();
-          ctx.shadowColor = palette.magenta;
-          ctx.shadowBlur = Math.max(10, size * 0.55);
-          ctx.strokeStyle = palette.magenta;
-          ctx.lineWidth = Math.max(1.8, size * 0.08);
-          ctx.strokeRect(left, top, gateW, gateH);
-          ctx.shadowBlur = 0;
-          const panel = ctx.createLinearGradient(left, top, left + gateW, top);
-          panel.addColorStop(0, '#2c2738');
-          panel.addColorStop(0.2, '#1b1726');
-          panel.addColorStop(0.78, '#12101a');
-          panel.addColorStop(1, '#0a0912');
-          ctx.fillStyle = panel;
-          ctx.fillRect(left, top, gateW, gateH);
-          const highlight = ctx.createLinearGradient(left, top, left + bevel, top);
-          highlight.addColorStop(0, 'rgba(244, 240, 255, 0.18)');
-          highlight.addColorStop(1, 'transparent');
-          ctx.fillStyle = highlight;
-          ctx.fillRect(left, top, bevel, gateH);
-          const shade = ctx.createLinearGradient(left + gateW - bevel, top, left + gateW, top);
-          shade.addColorStop(0, 'transparent');
-          shade.addColorStop(1, 'rgba(0, 0, 0, 0.38)');
-          ctx.fillStyle = shade;
-          ctx.fillRect(left + gateW - bevel, top, bevel, gateH);
-          ctx.strokeStyle = palette.magenta;
-          ctx.lineWidth = Math.max(1.6, size * 0.07);
-          ctx.strokeRect(left, top, gateW, gateH);
-          ctx.restore();
-          if (obstacle.kind === 'strut') {
-            const other = project(obstacle.lane > 0 ? -1.1 : 1.1, obstacle.z, roll);
-            ctx.save();
-            ctx.strokeStyle = palette.magenta;
-            ctx.lineWidth = 2;
-            ctx.shadowColor = palette.magenta;
-            ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.rect(left, top, gateW, gateH);
+          ctx.clip();
+          ctx.globalAlpha = 0.55;
+          for (let hatch = -gateH; hatch < gateW; hatch += 7) {
             ctx.beginPath();
-            ctx.moveTo(point.x, point.y - size);
-            ctx.lineTo(other.x, other.y - size);
+            ctx.moveTo(left + hatch, top);
+            ctx.lineTo(left + hatch + gateH, top + gateH);
             ctx.stroke();
-            ctx.restore();
           }
+          ctx.restore();
+          ctx.beginPath();
+          ctx.moveTo(point.x - size * 0.35, point.y - size * 0.15);
+          ctx.lineTo(point.x, point.y - size * 0.55);
+          ctx.lineTo(point.x + size * 0.35, point.y - size * 0.15);
+          ctx.stroke();
         }
       }
 
