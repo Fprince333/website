@@ -30,7 +30,7 @@ Static site exported from Next.js and published on Netlify (`netlify.toml` runs 
 - Never call Will sole owner of the Higi design system.
 - Always say "agents"; never name a specific coding-agent product.
 - Never include a Chromatic Storybook link.
-- Case-study pages include clearly marked placeholder sections for later write-ups.
+- Case-study pages are full write-ups grounded only in verified facts.
 - Visual direction pinned by Will: modern, accessible synthwave / retro-futurist; default dark Synthwave Night with a Light Daylight Retro counterpart; semantic CSS custom-property tokens; WCAG AA+; no flash on load; accessible theme toggle.
 
 ## Brand Commitments
@@ -45,7 +45,7 @@ Static site exported from Next.js and published on Netlify (`netlify.toml` runs 
 
 - Verified homepage copy, three case-study summaries, and experience timeline supplied in the redesign brief
 - Existing portrait/OG image at `public/static/img/willsmith.jpg` and profile photo at `public/static/img/profile.jpg`
-- No full case-study write-ups, outcome metrics, or Chromatic links on hand; future work must not fabricate them
+- Case-study write-ups use only the verified facts in the redesign brief. No invented outcome metrics, and no Chromatic links.
 
 ## Product Principles
 

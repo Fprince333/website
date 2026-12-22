@@ -31,6 +31,8 @@ export default async function CaseStudyPage({ params }: PageProps) {
   const { slug } = await params;
   const study = getCaseStudy(slug);
   if (!study) notFound();
+  const index = caseStudies.findIndex((item) => item.slug === study.slug);
+  const next = caseStudies[(index + 1) % caseStudies.length];
 
   return (
     <article>
@@ -40,18 +42,40 @@ export default async function CaseStudyPage({ params }: PageProps) {
             ← Selected work
           </a>
           <h1 className="case-title">{study.title}</h1>
+          <p className="case-role">{study.role}</p>
           <p className="case-summary">{study.summary}</p>
+          <ul className="case-stack">
+            {study.stack.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
         </div>
       </header>
       <div className="page-width prose">
-        <section className="forthcoming" aria-labelledby="architecture-heading">
-          <h2 id="architecture-heading">Architecture & Decisions</h2>
-          <p>Full write-up coming next. This section will cover system boundaries, token architecture, and the decisions behind the work.</p>
+        <section aria-labelledby="context-heading">
+          <h2 id="context-heading">Context</h2>
+          {study.context.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
         </section>
-        <section className="forthcoming" aria-labelledby="outcomes-heading">
-          <h2 id="outcomes-heading">Outcomes & Visuals</h2>
-          <p>Screens, diagrams, and outcome notes will be added in the full write-up. No metrics are claimed on this page beyond the verified summary above.</p>
+        <section aria-labelledby="approach-heading">
+          <h2 id="approach-heading">Architecture and approach</h2>
+          {study.approach.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
         </section>
+        <section aria-labelledby="outcomes-heading">
+          <h2 id="outcomes-heading">Outcomes</h2>
+          <ul className="case-outcomes">
+            {study.outcomes.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </section>
+        <nav className="case-next" aria-label="More work">
+          <a href="/#work">All selected work</a>
+          <a href={`/work/${next.slug}/`}>Next: {next.title}</a>
+        </nav>
       </div>
     </article>
   );

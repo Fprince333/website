@@ -53,8 +53,8 @@ export const willKnowledge = {
   past: [
     'Senior Software Engineer at Resolute Digital (Weber Shandwick), 2021. Lead developer on seafoodfrommaine.com and full-stack/frontend product delivery.',
     'Senior Technical Producer at Weber Shandwick, April 2019–2021. Rebuilt the Mars.com corporate homepage and design system, led the Cheez-It fan avatar builder, and owned the Weber Shandwick corporate site refresh.',
-    'Technical Producer/PM at Architectural Systems for 2 years.',
-    'Software Engineer at PrePlay, later Crossfield Digital / FanVision.',
+    'Technical Producer/PM at Architectural Systems for 2 years, including a legacy eCommerce rewrite.',
+    'Software Engineer at PrePlay, later Crossfield Digital / FanVision, building a Rails API and marketing and conversion sites with rich UI animations.',
     'General Assembly student and paid teaching assistant / Expert in Residence.',
     'Kenyon College BA in English.',
   ],

@@ -1028,6 +1028,54 @@ body.trench-locked {
   max-width: var(--measure);
 }
 
+.case-role {
+  margin-top: var(--space-3);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+}
+
+.case-stack,
+.case-outcomes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.8rem;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.case-stack li,
+.case-outcomes li {
+  color: var(--ink);
+}
+
+.case-outcomes {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.case-outcomes li {
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--border);
+  max-width: var(--measure);
+}
+
+.case-next {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+
+.case-next a {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+}
+
 .prose {
   display: grid;
   gap: var(--space-6);

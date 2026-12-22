@@ -21,10 +21,20 @@ async function ask(question: string): Promise<AgentPayload> {
         card: null,
       };
     }
-    if (!response.ok) throw new Error('Function unavailable');
+    if (!response.ok) {
+      const fallback = answerLocally(question);
+      return {
+        ...fallback,
+        answer: `The live agent is unavailable (${response.status}). ${fallback.answer}`,
+      };
+    }
     return (await response.json()) as AgentPayload;
   } catch {
-    return answerLocally(question);
+    const fallback = answerLocally(question);
+    return {
+      ...fallback,
+      answer: `The live agent could not be reached. ${fallback.answer}`,
+    };
   }
 }
 
@@ -82,6 +92,7 @@ export function AskAgent() {
         {payload?.mode === 'preview' ? (
           <p className="status-pill">Preview mode · Add API key in Netlify for live LLM</p>
         ) : null}
+        {payload?.mode === 'live' ? <p className="status-pill">Live model</p> : null}
       </div>
 
       <div className="prompt-row">
