@@ -26,20 +26,6 @@ export default function HomePage() {
             <span>Remote US</span>
             <span>15+ years frontend</span>
           </p>
-          <div className="hero-actions kinetic kinetic-5">
-            <a className="btn btn-primary" href="#agent">
-              Ask Will’s Agent
-            </a>
-            <a className="text-link" href={site.links.linkedin}>
-              LinkedIn
-            </a>
-            <a className="text-link" href={site.links.github}>
-              GitHub
-            </a>
-            <a className="text-link" href={site.links.email}>
-              Email
-            </a>
-          </div>
         </TrenchRun>
       </section>
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { site } from '@/lib/content';
 import { hydrateSoundPreference, isSoundEnabled, playSound, setSoundEnabled } from '@src/lib/soundEngine';
 
 type Mode = 'ambient' | 'playing' | 'won' | 'lost';
@@ -127,7 +128,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
     const project = (x: number, z: number, roll: number) => {
       const depth = Math.max(0.04, z);
       const scale = 1 / depth;
-      const horizon = height * (modeRef.current === 'ambient' ? 0.72 : 0.42);
+      const horizon = height * (modeRef.current === 'ambient' ? 0.86 : 0.42);
       const px = width * 0.5 + (x + roll * 0.15) * scale * width * 0.18 + pointerX * (modeRef.current === 'ambient' ? 16 : 0);
       const py = horizon + (1 - depth) * (height - horizon) * 0.92 + pointerY * 4;
       return { x: px, y: py, scale };
@@ -170,7 +171,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       ctx.globalAlpha = 1;
 
       const roll = playing ? game.roll : pointerX * 0.08;
-      const horizon = height * (modeRef.current === 'ambient' ? 0.72 : 0.42) + pointerY * 4 + Math.min(scrollY, 60) * 0.02;
+      const horizon = height * (modeRef.current === 'ambient' ? 0.86 : 0.42) + pointerY * 3 + Math.min(scrollY, 40) * 0.015;
       const glow = ctx.createLinearGradient(0, horizon - 70, 0, horizon + 30);
       glow.addColorStop(0, 'transparent');
       glow.addColorStop(0.5, palette.cyan);
@@ -523,9 +524,23 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       {mode === 'ambient' ? (
         <div className="page-width hero-copy">
           {children}
-          <button className="btn trench-launch" type="button" onClick={start}>
-            Launch Trench Run
-          </button>
+          <div className="hero-actions kinetic kinetic-5">
+            <button className="btn btn-primary trench-launch" type="button" onClick={start}>
+              Launch Trench Run
+            </button>
+            <a className="btn" href="#agent">
+              Ask Will’s Agent
+            </a>
+            <a className="text-link" href={site.links.linkedin}>
+              LinkedIn
+            </a>
+            <a className="text-link" href={site.links.github}>
+              GitHub
+            </a>
+            <a className="text-link" href={site.links.email}>
+              Email
+            </a>
+          </div>
         </div>
       ) : null}
 

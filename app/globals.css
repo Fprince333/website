@@ -325,15 +325,38 @@ main {
 
 .hero {
   position: relative;
-  overflow: hidden;
   min-height: min(88vh, 46rem);
-  padding: var(--space-8) 0 12rem;
+  padding: var(--space-8) 0 2.5rem;
   border-bottom: 1px solid var(--border);
 }
 
 .trench-stage {
+  position: relative;
+  overflow-x: hidden;
+  padding-bottom: 8.5rem;
+}
+
+.trench-stage.is-active {
+  padding-bottom: 0;
+}
+
+.trench-stage::before {
+  content: "";
   position: absolute;
-  inset: 0;
+  z-index: 1;
+  inset: 0 0 12% 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--surface-canvas) 0%,
+    color-mix(in srgb, var(--surface-canvas) 94%, transparent) 72%,
+    color-mix(in srgb, var(--surface-canvas) 70%, transparent) 88%,
+    transparent 100%
+  );
+}
+
+.trench-stage.is-active::before {
+  display: none;
 }
 
 .hero-canvas {
@@ -341,6 +364,7 @@ main {
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -357,8 +381,7 @@ main {
 }
 
 .trench-launch {
-  justify-self: start;
-  margin-top: var(--space-2);
+  min-height: 2.75rem;
 }
 
 .trench-hud,
@@ -450,7 +473,9 @@ main {
   display: grid;
   gap: var(--space-5);
   max-width: none;
+  padding: 0.25rem 0 1rem;
 }
+
 
 .hero-positioning {
   max-width: 38rem;
@@ -881,8 +906,8 @@ main {
 
   .hero {
     min-height: 0;
-    padding-top: var(--space-7);
-    padding-bottom: 12rem;
+    padding-top: 2.25rem;
+    padding-bottom: 2rem;
   }
 
   .agent-form {
