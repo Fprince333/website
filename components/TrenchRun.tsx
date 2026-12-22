@@ -83,7 +83,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
   const keysRef = useRef({ left: false, right: false });
   const [mode, setMode] = useState<Mode>('ambient');
   const [hud, setHud] = useState({ distance: 20000, shields: 3, label: 'STAY ON TARGET', hits: 0, time: 0 });
-  const [soundOn, setSoundOn] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
   const scrollLockY = useRef<number | null>(null);
 
   const unlockPageScroll = () => {
@@ -717,6 +717,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
   }, []);
 
   const openBriefing = () => {
+    unlockAudio();
     modeRef.current = 'briefing';
     setMode('briefing');
     playSound('click');

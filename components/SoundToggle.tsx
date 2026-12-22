@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { hydrateSoundPreference, setSoundEnabled } from '@src/lib/soundEngine';
 
 export function SoundToggle() {
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState(true);
 
   useEffect(() => {
     const sync = () => setOn(hydrateSoundPreference());

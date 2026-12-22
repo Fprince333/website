@@ -1,4 +1,5 @@
 const SOUND_KEY = 'lws-sound';
+const SOUND_DEFAULT = 'sound-default-on';
 
 type SoundName =
   | 'hover'
@@ -13,7 +14,8 @@ type SoundName =
   | 'victory';
 
 let context: AudioContext | null = null;
-let enabled = false;
+let enabled = true;
+let unlockArmed = false;
 let victoryClip: HTMLAudioElement | null = null;
 let victoryPrimed = false;
 
@@ -28,13 +30,29 @@ function getContext() {
 }
 
 export function readSoundPreference() {
-  if (typeof window === 'undefined') return false;
-  return localStorage.getItem(SOUND_KEY) === 'on';
+  if (typeof window === 'undefined') return true;
+  if (SOUND_DEFAULT !== 'sound-default-on') return false;
+  return localStorage.getItem(SOUND_KEY) !== 'off';
 }
 
 export function hydrateSoundPreference() {
   enabled = readSoundPreference();
+  if (enabled) armAudioUnlock();
   return enabled;
+}
+
+export function armAudioUnlock() {
+  if (typeof window === 'undefined' || unlockArmed) return;
+  unlockArmed = true;
+  const unlock = () => {
+    if (enabled) unlockAudio();
+    window.removeEventListener('pointerdown', unlock);
+    window.removeEventListener('keydown', unlock);
+    window.removeEventListener('touchstart', unlock);
+  };
+  window.addEventListener('pointerdown', unlock, { passive: true });
+  window.addEventListener('keydown', unlock);
+  window.addEventListener('touchstart', unlock, { passive: true });
 }
 
 export function isSoundEnabled() {
