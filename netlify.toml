@@ -1,3 +1,7 @@
 [build]
   command   = "corepack enable && yarn build"
   publish   = "out"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

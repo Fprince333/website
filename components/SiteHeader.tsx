@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { SoundToggle } from '@/components/SoundToggle';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 const links = [
   { href: '/#work', label: 'Work' },
-  { href: '/#craft', label: 'Craft' },
+  { href: '/#agent', label: 'Agent' },
+  { href: '/#triage', label: 'Triage' },
   { href: '/#experience', label: 'Experience' },
 ];
 
@@ -26,7 +28,10 @@ export function SiteHeader() {
               {link.label}
             </a>
           ))}
-          <ThemeToggle />
+          <div className="nav-tools">
+            <ThemeToggle />
+            <SoundToggle />
+          </div>
         </nav>
       </div>
     </header>

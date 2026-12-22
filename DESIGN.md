@@ -6,7 +6,7 @@ Modern accessible synthwave. Deep twilight surfaces, lavender-tinted ink, and re
 
 ## Themes
 
-- Default document theme is Synthwave Night (`data-theme="dark"`).
+- Default document theme is Synthwave Night (`data-theme="dark"`), including when no preference is stored.
 - Daylight Retro is the light counterpart (`data-theme="light"`).
 - If no stored preference exists, `prefers-color-scheme` chooses the first theme.
 - An inline head script applies theme, accent, and density before paint.

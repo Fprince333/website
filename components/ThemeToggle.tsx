@@ -1,17 +1,21 @@
 'use client';
 
 import { useTheme } from '@/components/ThemeProvider';
+import { playSound } from '@src/lib/soundEngine';
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
-  const next = theme === 'dark' ? 'light' : 'dark';
 
   return (
     <button
       type="button"
-      className="theme-toggle"
-      onClick={toggleTheme}
-      aria-label={theme === 'dark' ? 'Night theme, switch to Daylight' : 'Daylight theme, switch to Night'}
+      className="icon-toggle"
+      onClick={() => {
+        toggleTheme();
+        playSound('toggle');
+      }}
+      aria-label={theme === 'dark' ? 'Night theme, switch to Daylight Retro' : 'Daylight Retro theme, switch to Night'}
+      aria-pressed={theme === 'light'}
     >
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
         {theme === 'dark' ? (
@@ -32,7 +36,6 @@ export function ThemeToggle() {
           </>
         )}
       </svg>
-      {theme === 'dark' ? 'Night' : 'Daylight'}
     </button>
   );
 }

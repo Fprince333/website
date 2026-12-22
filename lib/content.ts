@@ -31,13 +31,13 @@ export const caseStudies: CaseStudy[] = [
     slug: 'higi-design-system',
     title: 'Higi Cross-Platform Design System',
     summary:
-      'Took over leadership of the shared React and React Native component library and token architecture powering web, mobile, and connected kiosk products (262 Storybook stories across 9 consuming packages), setting the roadmap and contribution standards.',
+      'Took over leadership of the shared React and React Native component library and token architecture powering web, mobile, and connected kiosk products (262 Storybook stories across 9 consuming packages). Lewis Rhine and Corey originally started the system; Spencer Goodwine and Alex Lee continue to maintain and contribute.',
   },
   {
     slug: 'figma-code-connect-agents',
     title: 'Figma Drift Detection → Code Connect & Agent Triage',
     summary:
-      'Built an automated Figma-to-code sync pipeline that diffed the published Figma library against the repo and opened drift PRs (27 sync PRs), then retired it in favor of Figma Code Connect mappings (19 component mappings), an agent skill for Figma change triage, repo agent docs, and custom lint rules enforcing style and token boundaries.',
+      'Built an automated Figma-to-code sync pipeline that diffed the published Figma library against the repo and opened drift PRs (27 sync PRs; single syncs flagged 54 and 89 changed components), then retired it in July 2026 in favor of Figma Code Connect mappings (19 component mappings), an agent skill for Figma change triage, repo agent docs, and custom lint rules enforcing style and token boundaries.',
   },
   {
     slug: 'higi-caregiver',
@@ -76,10 +76,10 @@ export const experience: ExperienceItem[] = [
   {
     org: 'Weber Shandwick',
     role: 'Senior Technical Producer',
-    period: '2019–2021',
+    period: 'Apr 2019–2021',
     body: 'Rebuilt the Mars.com corporate homepage and design system, led the Cheez-It fan avatar builder interactive experience, and owned the Weber Shandwick corporate site refresh.',
   },
 ];
 
 export const earlierCareer =
-  'Earlier: Technical Producer/PM at Architectural Systems, Software Engineer at PrePlay (Crossfield Digital / FanVision), and General Assembly (student and paid teaching assistant / Expert in Residence).';
+  'Earlier: Technical Producer/PM at Architectural Systems for 2 years, Software Engineer at PrePlay (later Crossfield Digital / FanVision), General Assembly student and paid teaching assistant / Expert in Residence, and a Kenyon College BA in English.';
