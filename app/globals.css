@@ -368,11 +368,35 @@ main {
   pointer-events: none;
 }
 
+.trench-stage.is-active,
+.trench-stage.is-active * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .trench-stage.is-active {
   position: fixed;
   inset: 0;
   z-index: 45;
   background: var(--surface-canvas);
+  touch-action: none;
+}
+
+html.trench-locked,
+body.trench-locked,
+html.trench-locked *,
+body.trench-locked * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html.trench-locked,
+body.trench-locked {
+  overscroll-behavior: none;
+  touch-action: none;
 }
 
 .trench-stage.is-active .hero-canvas {
@@ -393,10 +417,14 @@ main {
   pointer-events: none;
 }
 
-.trench-hud-top,
 .trench-hud-controls,
 .trench-overlay {
   pointer-events: auto;
+}
+
+.trench-hud-top {
+  pointer-events: none;
+  touch-action: none;
 }
 
 .trench-hud-top {
@@ -447,6 +475,13 @@ main {
   flex-wrap: wrap;
   gap: 0.6rem;
   pointer-events: auto;
+  touch-action: none;
+}
+
+.trench-hud-controls button,
+.trench-overlay button,
+.trench-briefing button {
+  touch-action: manipulation;
 }
 
 .trench-fire {

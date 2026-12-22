@@ -90,6 +90,17 @@ export function TrenchRun({ children }: { children: ReactNode }) {
   }, [mode]);
 
   useEffect(() => {
+    const locked = mode !== 'ambient';
+    document.documentElement.classList.toggle('trench-locked', locked);
+    document.body.classList.toggle('trench-locked', locked);
+    if (locked) window.getSelection()?.removeAllRanges();
+    return () => {
+      document.documentElement.classList.remove('trench-locked');
+      document.body.classList.remove('trench-locked');
+    };
+  }, [mode]);
+
+  useEffect(() => {
     const sync = () => setSoundOn(hydrateSoundPreference());
     sync();
     window.addEventListener('lws-sound', sync);
@@ -620,6 +631,11 @@ export function TrenchRun({ children }: { children: ReactNode }) {
     const onPointerCancel = () => {
       tapStart = null;
     };
+    const blockTouch = (event: TouchEvent) => {
+      if (modeRef.current === 'ambient') return;
+      event.preventDefault();
+      window.getSelection()?.removeAllRanges();
+    };
     const onScroll = () => {
       scrollY = window.scrollY;
     };
@@ -635,6 +651,8 @@ export function TrenchRun({ children }: { children: ReactNode }) {
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('pointercancel', onPointerCancel);
+    canvas.addEventListener('touchstart', blockTouch, { passive: false });
+    canvas.addEventListener('touchmove', blockTouch, { passive: false });
 
     const api = {
       start: () => {
@@ -660,6 +678,8 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerCancel);
+      canvas.removeEventListener('touchstart', blockTouch);
+      canvas.removeEventListener('touchmove', blockTouch);
     };
   }, []);
 
@@ -700,7 +720,12 @@ export function TrenchRun({ children }: { children: ReactNode }) {
   const stageActive = mode !== 'ambient';
 
   return (
-    <div className={`trench-stage ${stageActive ? 'is-active' : ''}`.trim()}>
+    <div
+      className={`trench-stage ${stageActive ? 'is-active' : ''}`.trim()}
+      onContextMenu={(event) => {
+        if (mode !== 'ambient') event.preventDefault();
+      }}
+    >
       <canvas
         ref={canvasRef}
         className="hero-canvas"
