@@ -57,28 +57,49 @@ function ModuleIcon({ id }: { id: Panel | 'trench' }) {
 
 export function CockpitHome() {
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [leaving, setLeaving] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const lastTrigger = useRef<HTMLButtonElement | null>(null);
+  const leaveTimer = useRef<number | null>(null);
+
+  const motionMs = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180);
 
   const openPanel = (next: Panel, trigger?: HTMLButtonElement | null) => {
     unlockAudio();
     playSound('click');
     if (trigger) lastTrigger.current = trigger;
+    if (leaveTimer.current) window.clearTimeout(leaveTimer.current);
+    setLeaving(false);
     setPanel(next);
+    playSound('chime');
     const hash = next === 'lab' ? '#triage' : `#${next}`;
     if (window.location.hash !== hash) history.replaceState(null, '', hash);
   };
 
-  const closePanel = () => {
-    playSound('click');
+  const finishClose = () => {
     setPanel(null);
+    setLeaving(false);
     if (window.location.hash) history.replaceState(null, '', window.location.pathname);
     lastTrigger.current?.focus();
+  };
+
+  const closePanel = () => {
+    playSound('click');
+    if (!panel || leaving) return;
+    const wait = motionMs();
+    if (!wait) {
+      finishClose();
+      return;
+    }
+    setLeaving(true);
+    leaveTimer.current = window.setTimeout(finishClose, wait);
   };
 
   const launchTrench = () => {
     unlockAudio();
     playSound('click');
+    if (leaveTimer.current) window.clearTimeout(leaveTimer.current);
+    setLeaving(false);
     setPanel(null);
     if (window.location.hash) history.replaceState(null, '', window.location.pathname);
     window.dispatchEvent(new Event('lws-launch-trench'));
@@ -138,8 +159,8 @@ export function CockpitHome() {
       </section>
 
       {panel ? (
-        <div className="hud-panel" role="dialog" aria-modal="true" aria-labelledby="hud-title">
-          <div className="hud-panel-frame">
+        <div className={leaving ? 'hud-panel is-leaving' : 'hud-panel'} role="dialog" aria-modal="true" aria-labelledby="hud-title">
+          <div className="hud-panel-frame" key={panel}>
             <div className="hud-panel-bar">
               <h2 id="hud-title">{title}</h2>
               <button ref={closeRef} className="hud-close" type="button" onClick={closePanel}>

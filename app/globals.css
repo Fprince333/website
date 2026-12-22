@@ -574,28 +574,16 @@ body.trench-locked {
   min-height: 2.75rem;
 }
 
-.trench-briefing {
+.trench-briefing.hud-panel {
   position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: grid;
-  place-items: center;
-  padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
-  background: color-mix(in srgb, var(--surface-canvas) 42%, transparent);
+  z-index: 5;
+  inset: calc(0.8rem + env(safe-area-inset-top)) 0.7rem calc(0.8rem + env(safe-area-inset-bottom));
+  pointer-events: none;
 }
 
-.trench-briefing-card {
-  width: min(100%, 28rem);
-  display: grid;
-  gap: 0.75rem;
-  padding: 1rem 1rem 0.9rem;
-  border: 1px solid var(--border-strong);
-  background: color-mix(in srgb, var(--surface-canvas) 92%, transparent);
-  color: var(--ink);
-}
-
-.trench-briefing-card h2 {
-  font-size: 1.35rem;
+.trench-briefing .hud-panel-frame {
+  width: 100%;
+  align-self: stretch;
 }
 
 .trench-legend {
@@ -929,15 +917,15 @@ body.trench-locked {
   transform: translateX(-50%);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.35rem;
+  gap: 1px;
   width: min(calc(100% - 1.25rem), 36rem);
-  padding: 0.45rem;
+  padding: 1px;
   border: 1px solid transparent;
   background:
-    linear-gradient(color-mix(in srgb, var(--surface-overlay) 78%, transparent), color-mix(in srgb, var(--surface-overlay) 78%, transparent)) padding-box,
+    linear-gradient(color-mix(in srgb, var(--surface-overlay) 88%, transparent), color-mix(in srgb, var(--surface-overlay) 88%, transparent)) padding-box,
     linear-gradient(90deg, var(--accent-cyan), var(--accent-magenta)) border-box;
   backdrop-filter: blur(14px);
-  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px);
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
 }
 
 .dock-key {
@@ -948,8 +936,8 @@ body.trench-locked {
   align-content: center;
   gap: 0.18rem;
   padding: 0.35rem 0.2rem 0.4rem;
-  border: 1px solid color-mix(in srgb, var(--accent-cyan) 28%, transparent);
-  background: color-mix(in srgb, var(--surface-canvas) 55%, transparent);
+  border: 0;
+  background: color-mix(in srgb, var(--surface-canvas) 42%, transparent);
   color: var(--ink);
   cursor: pointer;
   font: inherit;
@@ -957,7 +945,7 @@ body.trench-locked {
 
 .dock-key:hover,
 .dock-key.is-active {
-  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--ink);
 }
 
@@ -990,6 +978,12 @@ body.trench-locked {
   pointer-events: none;
 }
 
+.trench-briefing.hud-panel {
+  position: absolute;
+  z-index: 5;
+  inset: calc(0.8rem + env(safe-area-inset-top)) 0.7rem calc(0.8rem + env(safe-area-inset-bottom));
+}
+
 .hud-panel-frame {
   pointer-events: auto;
   min-height: 0;
@@ -998,10 +992,10 @@ body.trench-locked {
   overflow: hidden;
   border: 1px solid transparent;
   background:
-    linear-gradient(color-mix(in srgb, var(--surface-raised) 92%, transparent), color-mix(in srgb, var(--surface-raised) 92%, transparent)) padding-box,
-    linear-gradient(135deg, var(--accent-cyan), var(--accent-magenta)) border-box;
+    linear-gradient(color-mix(in srgb, var(--surface-raised) 94%, transparent), color-mix(in srgb, var(--surface-raised) 94%, transparent)) padding-box,
+    linear-gradient(90deg, var(--accent-cyan), var(--accent-magenta)) border-box;
   backdrop-filter: blur(16px);
-  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
 }
 
 .hud-panel-bar {
@@ -1009,22 +1003,45 @@ body.trench-locked {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.85rem 1rem 0.7rem;
+  padding: 0.7rem 0.9rem;
   border-bottom: 1px solid var(--border);
 }
 
 .hud-panel-bar h2 {
-  font-size: 1.15rem;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
 }
 
 .hud-close {
   min-height: 2.75rem;
-  padding: 0 0.85rem;
-  border: 1px solid var(--border-strong);
+  padding: 0 0.8rem;
+  border: 1px solid var(--border);
   background: transparent;
   color: var(--ink);
   font: inherit;
   cursor: pointer;
+}
+
+.victory-screen {
+  place-items: center;
+}
+
+.victory-frame,
+.defeat-frame {
+  width: min(100%, 36rem);
+  max-height: calc(100dvh - 1.6rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+.victory-body {
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+  text-align: center;
+}
+
+.defeat-frame .hud-panel-body {
+  display: grid;
+  gap: 0.8rem;
 }
 
 .hud-panel-body {
@@ -1947,22 +1964,47 @@ body.trench-locked {
   .tab,
   .text-link,
   .prompt-chip,
-  .scenario-list button {
-    transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  .scenario-list button,
+  .dock-key,
+  .hud-close {
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .btn:hover,
   .prompt-chip:hover,
   .scenario-list button:hover,
-  .icon-toggle:hover {
+  .icon-toggle:hover,
+  .dock-key:hover,
+  .hud-close:hover {
     transform: translateY(-1px);
   }
 
   .btn:active,
   .prompt-chip:active,
-  .icon-toggle:active {
-    transform: translateY(1px);
+  .icon-toggle:active,
+  .dock-key:active,
+  .hud-close:active,
+  .scenario-list button:active {
+    transform: translateY(1px) scale(0.985);
   }
+
+  .hud-panel-frame {
+    animation: hud-deploy 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .hud-panel.is-leaving .hud-panel-frame {
+    animation: hud-retract 180ms ease both;
+  }
+}
+
+@keyframes hud-deploy {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes hud-retract {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(6px); }
 }
 
 @keyframes rise {

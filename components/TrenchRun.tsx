@@ -954,10 +954,15 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       ) : null}
 
       {mode === 'briefing' ? (
-        <div className="trench-briefing" role="dialog" aria-labelledby="briefing-title">
-          <div className="trench-briefing-card">
-            <p className="mono">FLIGHT BRIEFING</p>
-            <h2 id="briefing-title">How to fly the trench</h2>
+        <div className="trench-briefing hud-panel" role="dialog" aria-labelledby="briefing-title">
+          <div className="hud-panel-frame">
+            <div className="hud-panel-bar">
+              <h2 id="briefing-title">How to fly the trench</h2>
+              <button className="hud-close" type="button" onClick={exit}>
+                Horizon
+              </button>
+            </div>
+            <div className="hud-panel-body">
             <ul className="trench-legend">
               <li>
                 <span className="legend-mark legend-steer" aria-hidden="true" />
@@ -992,9 +997,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
                 {soundOn ? 'Sound On' : 'Sound Off'}
               </button>
             </div>
-            <button className="text-link trench-briefing-back" type="button" onClick={exit}>
-              Back to Portfolio
-            </button>
+            </div>
           </div>
         </div>
       ) : null}
@@ -1037,15 +1040,22 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         </div>
       ) : null}
 
-      <div
+        <div
         className={mode === 'won' ? 'trench-overlay victory-screen' : 'trench-overlay victory-screen is-priming'}
         role={mode === 'won' ? 'dialog' : undefined}
         aria-labelledby={mode === 'won' ? 'victory-title' : undefined}
         aria-hidden={mode !== 'won'}
       >
+        <div className="hud-panel-frame victory-frame">
+          <div className="hud-panel-bar">
+            <h2 id="victory-title">ONE IN A MILLION</h2>
+            <button className="hud-close" type="button" onClick={exit}>
+              Horizon
+            </button>
+          </div>
+          <div className="hud-panel-body victory-body">
           <p className="comms-pill">● COMMS LOCKED — MILLENNIUM FALCON</p>
           <p className="mono">INCOMING TRANSMISSION</p>
-          <h2 id="victory-title">ONE IN A MILLION</h2>
           <p className="victory-quote">Great shot, kid. That was one in a million.</p>
           <div className="comms-frame">
             <img
@@ -1116,19 +1126,30 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
               Explore Work
             </button>
           </div>
+          </div>
+        </div>
         </div>
 
       {mode === 'lost' ? (
         <div className="trench-overlay" role="dialog" aria-labelledby="defeat-title">
-          <p className="mono">SHIELDS DEPLETED</p>
-          <h2 id="defeat-title">Try Again</h2>
-          <div className="hero-actions">
-            <button className="btn btn-primary" type="button" onClick={startFlight}>
-              Play Again
-            </button>
-            <button className="btn" type="button" onClick={exit}>
-              Back to Portfolio
-            </button>
+          <div className="hud-panel-frame defeat-frame">
+            <div className="hud-panel-bar">
+              <h2 id="defeat-title">Try Again</h2>
+              <button className="hud-close" type="button" onClick={exit}>
+                Horizon
+              </button>
+            </div>
+            <div className="hud-panel-body">
+              <p className="mono">SHIELDS DEPLETED</p>
+              <div className="hero-actions">
+                <button className="btn btn-primary" type="button" onClick={startFlight}>
+                  Play Again
+                </button>
+                <button className="btn" type="button" onClick={exit}>
+                  Back to Portfolio
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       ) : null}
