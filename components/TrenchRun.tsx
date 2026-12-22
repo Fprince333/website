@@ -21,7 +21,7 @@ type Obstacle = {
   hit: boolean;
 };
 
-type Bolt = { x: number; z: number; wing: number };
+type Bolt = { x: number; z: number; wing: number; startX: number; aimX: number; fade: number };
 type Particle = { x: number; y: number; vx: number; vy: number; life: number; color: string };
 
 type Game = {
@@ -42,7 +42,11 @@ type Game = {
   flash: number;
   muzzle: number;
   lastShot: number;
+  reticleKick: number;
+  hitFlash: number;
 };
+
+const AIM_Z = 0.42;
 
 const RUN_SECONDS = 40;
 const PACE = 0.55;
@@ -66,6 +70,8 @@ function createGame(): Game {
     flash: 0,
     muzzle: 0,
     lastShot: 0,
+    reticleKick: 0,
+    hitFlash: 0,
   };
 }
 
@@ -339,24 +345,25 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       }
 
       for (const bolt of game.bolts) {
-        const point = project(bolt.x, bolt.z, roll);
-        const length = 16 + point.scale * 10;
+        const head = project(bolt.x, bolt.z, roll);
+        const tail = project(bolt.x, Math.max(0.08, bolt.z - 0.08), roll);
         ctx.save();
-        ctx.shadowColor = '#5cffb0';
-        ctx.shadowBlur = 16;
-        ctx.strokeStyle = '#5cffb0';
-        ctx.lineWidth = 5;
+        ctx.globalAlpha = Math.max(0, bolt.fade);
+        ctx.shadowColor = '#ff3b6b';
+        ctx.shadowBlur = 18;
+        ctx.strokeStyle = '#ff3b6b';
+        ctx.lineWidth = Math.max(3, 7 * head.scale * 0.18);
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(point.x, point.y + length * 0.35);
-        ctx.lineTo(point.x, point.y - length);
+        ctx.moveTo(tail.x, tail.y);
+        ctx.lineTo(head.x, head.y);
         ctx.stroke();
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = '#f4fff8';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#fff7fb';
+        ctx.lineWidth = Math.max(1.5, 2.4 * head.scale * 0.16);
         ctx.beginPath();
-        ctx.moveTo(point.x, point.y + length * 0.2);
-        ctx.lineTo(point.x, point.y - length * 0.85);
+        ctx.moveTo(tail.x, tail.y);
+        ctx.lineTo(head.x, head.y);
         ctx.stroke();
         ctx.restore();
       }
@@ -434,17 +441,52 @@ export function TrenchRun({ children }: { children: ReactNode }) {
 
       if (game.muzzle > 0) {
         const shipFlash = project(game.playerX, 0.12, roll);
+        const shipY = Math.min(height - 36, shipFlash.y);
         ctx.save();
         ctx.globalAlpha = Math.min(1, game.muzzle * 8);
-        ctx.fillStyle = '#f4fff8';
-        ctx.shadowColor = '#5cffb0';
-        ctx.shadowBlur = 18;
-        ctx.beginPath();
-        ctx.arc(shipFlash.x - 16, Math.min(height - 36, shipFlash.y) - 4, 7, 0, Math.PI * 2);
-        ctx.arc(shipFlash.x + 16, Math.min(height - 36, shipFlash.y) - 4, 7, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = '#fff7fb';
+        ctx.shadowColor = '#ff3b6b';
+        ctx.shadowBlur = 22;
+        for (const wing of [-22, -10, 10, 22]) {
+          ctx.beginPath();
+          ctx.arc(shipFlash.x + wing, shipY - 2, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
+
+      const lockedOn =
+        game.distance <= 2500
+          ? Math.abs(game.playerX) < 0.16
+          : game.obstacles.some(
+              (obstacle) =>
+                !obstacle.hit &&
+                obstacle.kind === 'turret' &&
+                Math.abs(obstacle.lane - game.playerX) < 0.18 &&
+                Math.abs(obstacle.z - AIM_Z) < 0.16,
+            );
+      const aim = project(game.playerX, AIM_Z, roll);
+      const kick = game.reticleKick * 10;
+      const arm = (lockedOn ? 11 : 16) + kick;
+      ctx.save();
+      ctx.strokeStyle = game.hitFlash > 0 ? '#fff7fb' : lockedOn ? '#ffc56b' : '#f4f0ff';
+      ctx.lineWidth = lockedOn || game.hitFlash > 0 ? 2.4 : 1.6;
+      ctx.shadowColor = lockedOn ? '#ffc56b' : '#5ce1ff';
+      ctx.shadowBlur = lockedOn ? 12 : 6;
+      ctx.beginPath();
+      ctx.moveTo(aim.x - arm - 8, aim.y);
+      ctx.lineTo(aim.x - 5, aim.y);
+      ctx.moveTo(aim.x + 5, aim.y);
+      ctx.lineTo(aim.x + arm + 8, aim.y);
+      ctx.moveTo(aim.x, aim.y - arm - 8);
+      ctx.lineTo(aim.x, aim.y - 5);
+      ctx.moveTo(aim.x, aim.y + 5);
+      ctx.lineTo(aim.x, aim.y + arm + 8);
+      ctx.stroke();
+      if (lockedOn) {
+        ctx.strokeRect(aim.x - arm, aim.y - arm, arm * 2, arm * 2);
+      }
+      ctx.restore();
 
       for (const particle of game.particles) {
         ctx.globalAlpha = Math.max(0, particle.life * 2);
@@ -494,6 +536,8 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       game.invuln = Math.max(0, game.invuln - dt);
       game.flash = Math.max(0, game.flash - dt);
       game.muzzle = Math.max(0, game.muzzle - dt);
+      game.reticleKick = Math.max(0, game.reticleKick - dt);
+      game.hitFlash = Math.max(0, game.hitFlash - dt);
       game.spawnIn -= dt;
 
       if (game.distance > 2500 && game.spawnIn <= 0) {
@@ -508,17 +552,22 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       game.obstacles = game.obstacles.filter((obstacle) => obstacle.z > 0.02);
 
       for (const bolt of game.bolts) {
-        bolt.z -= dt * 1.15;
-        bolt.x += (0 - bolt.x) * Math.min(1, dt * 1.8);
+        bolt.z += dt * 1.25;
+        const travel = Math.min(1, Math.max(0, (bolt.z - 0.14) / (AIM_Z - 0.14)));
+        bolt.x = bolt.startX + (bolt.aimX - bolt.startX) * travel;
+        if (bolt.z > AIM_Z) bolt.fade -= dt * 1.15;
       }
-      game.bolts = game.bolts.filter((bolt) => bolt.z > 0.05);
+      game.bolts = game.bolts.filter((bolt) => bolt.fade > 0 && bolt.z < 1.05);
       for (const bolt of game.bolts) {
         for (const obstacle of game.obstacles) {
-          if (!obstacle.hit && obstacle.kind === 'turret' && Math.abs(obstacle.z - bolt.z) < 0.08 && Math.abs(obstacle.lane - bolt.x) < 0.32) {
+          if (!obstacle.hit && obstacle.kind === 'turret' && Math.abs(obstacle.z - bolt.z) < 0.07 && Math.abs(obstacle.lane - bolt.x) < 0.22) {
             obstacle.hit = true;
+            bolt.fade = 0;
             game.hits += 1;
+            game.hitFlash = 0.18;
             const point = project(obstacle.lane, obstacle.z, game.roll);
             burst(point.x, point.y, '#ffc56b');
+            burst(point.x, point.y, '#fff7fb');
             playSound('boom');
           }
         }
@@ -596,16 +645,23 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       if (now - game.lastShot < 150) return;
       if (game.torpedo > 0) return;
       game.lastShot = now;
-      game.muzzle = 0.12;
+      game.muzzle = 0.14;
+      game.reticleKick = 0.16;
       if (game.distance <= 2500) {
         game.torpedo = 1;
         playSound('torpedo');
         return;
       }
-      game.bolts.push(
-        { x: game.playerX - 0.16, z: 0.2, wing: -1 },
-        { x: game.playerX + 0.16, z: 0.2, wing: 1 },
-      );
+      for (const wing of [-1.15, -0.42, 0.42, 1.15]) {
+        game.bolts.push({
+          wing,
+          z: 0.14,
+          x: game.playerX + wing * 0.18,
+          startX: game.playerX + wing * 0.18,
+          aimX: game.playerX,
+          fade: 1,
+        });
+      }
       playSound('laser');
     };
 
@@ -697,6 +753,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       fire,
       bolts: () => gameRef.current.bolts.length,
       torpedo: () => gameRef.current.torpedo,
+      aimZ: () => AIM_Z,
     };
     (window as Window & { __trenchRun?: typeof api }).__trenchRun = api;
 
