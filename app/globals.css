@@ -567,13 +567,11 @@ body.trench-locked {
 
 .legend-barrier {
   color: var(--accent-magenta);
-  background: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 3px,
-    color-mix(in srgb, var(--accent-magenta) 70%, transparent) 3px,
-    color-mix(in srgb, var(--accent-magenta) 70%, transparent) 5px
-  );
+  border-color: var(--accent-magenta);
+  background:
+    linear-gradient(90deg, rgba(244, 240, 255, 0.18), transparent 24%, transparent 76%, rgba(0, 0, 0, 0.38)),
+    linear-gradient(90deg, #2c2738, #1b1726 22%, #12101a 78%, #0a0912);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent-magenta) 55%, transparent);
 }
 
 .legend-target {
