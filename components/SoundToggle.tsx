@@ -7,7 +7,10 @@ export function SoundToggle() {
   const [on, setOn] = useState(false);
 
   useEffect(() => {
-    setOn(hydrateSoundPreference());
+    const sync = () => setOn(hydrateSoundPreference());
+    sync();
+    window.addEventListener('lws-sound', sync);
+    return () => window.removeEventListener('lws-sound', sync);
   }, []);
 
   return (

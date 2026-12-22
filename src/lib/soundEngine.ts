@@ -1,6 +1,16 @@
 const SOUND_KEY = 'lws-sound';
 
-type SoundName = 'hover' | 'click' | 'toggle' | 'chime';
+type SoundName =
+  | 'hover'
+  | 'click'
+  | 'toggle'
+  | 'chime'
+  | 'laser'
+  | 'hit'
+  | 'lock'
+  | 'torpedo'
+  | 'boom'
+  | 'victory';
 
 let context: AudioContext | null = null;
 let enabled = false;
@@ -32,6 +42,7 @@ export function isSoundEnabled() {
 export async function setSoundEnabled(next: boolean) {
   enabled = next;
   localStorage.setItem(SOUND_KEY, next ? 'on' : 'off');
+  window.dispatchEvent(new Event('lws-sound'));
   if (!next) return;
   const ctx = getContext();
   if (ctx?.state === 'suspended') await ctx.resume();
@@ -71,6 +82,38 @@ export function playSound(name: SoundName) {
   if (name === 'toggle') {
     tone(ctx, 520, now, 0.07, 0.028, 'triangle');
     tone(ctx, 780, now + 0.05, 0.08, 0.022, 'sine');
+    return;
+  }
+  if (name === 'laser') {
+    tone(ctx, 920, now, 0.07, 0.03, 'square');
+    tone(ctx, 640, now + 0.04, 0.08, 0.024, 'sawtooth');
+    return;
+  }
+  if (name === 'hit') {
+    tone(ctx, 140, now, 0.16, 0.05, 'sawtooth');
+    tone(ctx, 90, now + 0.04, 0.18, 0.04, 'square');
+    return;
+  }
+  if (name === 'lock') {
+    tone(ctx, 740, now, 0.05, 0.025, 'square');
+    tone(ctx, 980, now + 0.06, 0.05, 0.022, 'square');
+    return;
+  }
+  if (name === 'torpedo') {
+    tone(ctx, 220, now, 0.28, 0.035, 'sawtooth');
+    tone(ctx, 480, now + 0.08, 0.22, 0.025, 'triangle');
+    return;
+  }
+  if (name === 'boom') {
+    tone(ctx, 80, now, 0.35, 0.06, 'sawtooth');
+    tone(ctx, 160, now + 0.05, 0.28, 0.04, 'square');
+    return;
+  }
+  if (name === 'victory') {
+    tone(ctx, 523.25, now, 0.14, 0.03, 'triangle');
+    tone(ctx, 659.25, now + 0.1, 0.14, 0.028, 'triangle');
+    tone(ctx, 783.99, now + 0.2, 0.16, 0.026, 'sine');
+    tone(ctx, 1046.5, now + 0.32, 0.28, 0.024, 'sine');
     return;
   }
 

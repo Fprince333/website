@@ -1,5 +1,5 @@
 import { AskAgent } from '@/components/AskAgent';
-import { HeroCanvas } from '@/components/HeroCanvas';
+import { TrenchRun } from '@/components/TrenchRun';
 import { Reveal } from '@/components/Reveal';
 import { TriageSandbox } from '@/components/TriageSandbox';
 import {
@@ -15,8 +15,7 @@ export default function HomePage() {
   return (
     <>
       <section className="hero" aria-labelledby="hero-name">
-        <HeroCanvas />
-        <div className="page-width hero-copy">
+        <TrenchRun>
           <h1 id="hero-name" className="kinetic">
             {site.name}
           </h1>
@@ -41,7 +40,7 @@ export default function HomePage() {
               Email
             </a>
           </div>
-        </div>
+        </TrenchRun>
       </section>
 
       <section className="section" id="agent" aria-labelledby="agent-heading">
