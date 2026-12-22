@@ -14,6 +14,8 @@ type SoundName =
 
 let context: AudioContext | null = null;
 let enabled = false;
+let victoryClip: HTMLAudioElement | null = null;
+let victoryClipAvailable: boolean | null = null;
 
 function getContext() {
   if (typeof window === 'undefined') return null;
@@ -39,13 +41,17 @@ export function isSoundEnabled() {
   return enabled;
 }
 
+export async function unlockAudio() {
+  const ctx = getContext();
+  if (ctx?.state === 'suspended') await ctx.resume();
+}
+
 export async function setSoundEnabled(next: boolean) {
   enabled = next;
   localStorage.setItem(SOUND_KEY, next ? 'on' : 'off');
   window.dispatchEvent(new Event('lws-sound'));
   if (!next) return;
-  const ctx = getContext();
-  if (ctx?.state === 'suspended') await ctx.resume();
+  await unlockAudio();
   playSound('toggle');
 }
 
@@ -68,6 +74,11 @@ export function playSound(name: SoundName) {
   const ctx = getContext();
   if (!ctx) return;
   if (ctx.state === 'suspended') void ctx.resume();
+
+  return playTones(ctx, name);
+}
+
+function playTones(ctx: AudioContext, name: SoundName) {
   const now = ctx.currentTime;
 
   if (name === 'hover') {
@@ -120,4 +131,40 @@ export function playSound(name: SoundName) {
   tone(ctx, 523.25, now, 0.16, 0.03, 'sine');
   tone(ctx, 659.25, now + 0.08, 0.16, 0.026, 'sine');
   tone(ctx, 783.99, now + 0.16, 0.22, 0.024, 'triangle');
+}
+
+async function hasVictoryClip() {
+  if (victoryClipAvailable !== null) return victoryClipAvailable;
+  try {
+    const response = await fetch('/audio/great-shot-kid.mp3', { method: 'HEAD' });
+    victoryClipAvailable = response.ok;
+  } catch {
+    victoryClipAvailable = false;
+  }
+  return victoryClipAvailable;
+}
+
+export function stopVictoryAudio() {
+  if (!victoryClip) return;
+  victoryClip.pause();
+  victoryClip.currentTime = 0;
+  victoryClip = null;
+}
+
+export async function playVictoryAudio() {
+  if (!enabled) return;
+  await unlockAudio();
+  stopVictoryAudio();
+  if (!(await hasVictoryClip())) {
+    playSound('victory');
+    return;
+  }
+  try {
+    const clip = new Audio('/audio/great-shot-kid.mp3');
+    victoryClip = clip;
+    await clip.play();
+  } catch {
+    victoryClip = null;
+    playSound('victory');
+  }
 }
