@@ -1,5 +1,5 @@
 [build]
-  command   = "corepack enable && rm -rf .next out && yarn build"
+  command   = "corepack enable && rm -rf .next out node_modules/.cache && yarn build"
   publish   = "out"
 
 [functions]
