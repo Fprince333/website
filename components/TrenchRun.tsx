@@ -6,9 +6,7 @@ import {
   hydrateSoundPreference,
   isSoundEnabled,
   playSound,
-  playVictoryAudio,
   setSoundEnabled,
-  stopVictoryAudio,
   unlockAudio,
 } from '@src/lib/soundEngine';
 
@@ -44,6 +42,7 @@ type Game = {
   lastShot: number;
   reticleKick: number;
   hitFlash: number;
+  detonation: number;
 };
 
 const AIM_Z = 0.42;
@@ -72,6 +71,7 @@ function createGame(): Game {
     lastShot: 0,
     reticleKick: 0,
     hitFlash: 0,
+    detonation: 0,
   };
 }
 
@@ -84,12 +84,15 @@ function targetingLabel(distance: number, torpedo: number) {
 
 export function TrenchRun({ children }: { children: ReactNode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const commsSlotRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Game>(createGame());
   const modeRef = useRef<Mode>('ambient');
   const keysRef = useRef({ left: false, right: false });
   const [mode, setMode] = useState<Mode>('ambient');
   const [hud, setHud] = useState({ distance: 20000, shields: 3, label: 'STAY ON TARGET', hits: 0, time: 0 });
   const [soundOn, setSoundOn] = useState(true);
+  const [tapForSound, setTapForSound] = useState(false);
   const scrollLockY = useRef<number | null>(null);
 
   const unlockPageScroll = () => {
@@ -146,13 +149,72 @@ export function TrenchRun({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('lws-sound', sync);
   }, []);
 
+  const primeVictoryVideo = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = true;
+    const attempt = video.play();
+    if (!attempt) return;
+    void attempt
+      .then(() => {
+        video.pause();
+        video.currentTime = 0;
+      })
+      .catch(() => undefined);
+  };
+
+  const playVictoryVideo = (withSound: boolean) => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = !withSound;
+    video.currentTime = 0;
+    const attempt = video.play();
+    if (!attempt) return;
+    void attempt
+      .then(() => setTapForSound(false))
+      .catch(() => {
+        video.muted = true;
+        setTapForSound(withSound);
+        void video.play().catch(() => undefined);
+      });
+  };
+
   useEffect(() => {
     if (mode !== 'won') {
-      stopVictoryAudio();
+      const video = videoRef.current;
+      if (video) {
+        video.pause();
+        video.currentTime = 0;
+      }
+      setTapForSound(false);
       return;
     }
-    playVictoryAudio();
-    return () => stopVictoryAudio();
+    playVictoryVideo(isSoundEnabled());
+  }, [mode]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    const slot = commsSlotRef.current;
+    if (!video) return;
+    if (mode !== 'won' || !slot) {
+      video.className = 'comms-video is-priming';
+      video.removeAttribute('style');
+      return;
+    }
+    const place = () => {
+      const rect = slot.getBoundingClientRect();
+      video.className = 'comms-video is-live';
+      video.style.position = 'fixed';
+      video.style.left = `${rect.left}px`;
+      video.style.top = `${rect.top}px`;
+      video.style.width = `${rect.width}px`;
+      video.style.height = `${rect.height}px`;
+      video.style.objectFit = 'cover';
+      video.style.zIndex = '6';
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
   }, [mode]);
 
   useEffect(() => {
@@ -497,6 +559,26 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       }
       ctx.globalAlpha = 1;
 
+      if (game.detonation > 0) {
+        const progress = 1 - game.detonation / 0.85;
+        const port = project(0, 0.22, roll);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 0.85 - progress);
+        ctx.fillStyle = '#fff7fb';
+        ctx.fillRect(0, 0, width, height);
+        ctx.globalAlpha = Math.max(0, 1 - progress);
+        ctx.strokeStyle = '#5ce1ff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(port.x, port.y - 18, 18 + progress * Math.max(width, height) * 0.55, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#ff7ad9';
+        ctx.beginPath();
+        ctx.arc(port.x, port.y - 18, 8 + progress * Math.max(width, height) * 0.32, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       if (game.flash > 0) {
         ctx.fillStyle = palette.amber;
         ctx.globalAlpha = game.flash * 0.35;
@@ -600,15 +682,25 @@ export function TrenchRun({ children }: { children: ReactNode }) {
       if (game.torpedo > 0) {
         game.torpedo -= dt * 0.7;
         if (game.torpedo <= 0) {
-          game.flash = 0.8;
+          game.flash = 0.9;
+          game.detonation = 0.85;
           const port = project(0, 0.2, game.roll);
           burst(port.x, port.y - 20, '#5ce1ff');
-          playSound('boom');
-          finish('won');
-          return;
+          burst(port.x, port.y - 20, '#fff7fb');
+          burst(port.x, port.y - 20, '#ff7ad9');
+          playSound('detonate');
         }
       } else if (game.distance <= 0) {
         game.distance = 0;
+      }
+
+      if (game.detonation > 0) {
+        game.detonation -= dt;
+        if (game.detonation <= 0) {
+          game.detonation = 0;
+          finish('won');
+          return;
+        }
       }
 
       for (const particle of game.particles) {
@@ -640,6 +732,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
     const fire = () => {
       if (modeRef.current !== 'playing') return;
       unlockAudio();
+      primeVictoryVideo();
       const game = gameRef.current;
       const now = performance.now();
       if (now - game.lastShot < 150) return;
@@ -749,7 +842,11 @@ export function TrenchRun({ children }: { children: ReactNode }) {
         modeRef.current = 'playing';
         setMode('playing');
       },
-      win: () => finish('won'),
+      win: () => {
+        gameRef.current.detonation = 0.85;
+        gameRef.current.flash = 0.9;
+        playSound('detonate');
+      },
       fire,
       bolts: () => gameRef.current.bolts.length,
       torpedo: () => gameRef.current.torpedo,
@@ -775,19 +872,20 @@ export function TrenchRun({ children }: { children: ReactNode }) {
 
   const openBriefing = () => {
     unlockAudio();
+    primeVictoryVideo();
     modeRef.current = 'briefing';
     setMode('briefing');
     playSound('click');
   };
   const startFlight = () => {
     unlockAudio();
+    primeVictoryVideo();
     gameRef.current = createGame();
     modeRef.current = 'playing';
     setMode('playing');
     playSound('click');
   };
   const exit = () => {
-    stopVictoryAudio();
     modeRef.current = 'ambient';
     setMode('ambient');
   };
@@ -800,11 +898,16 @@ export function TrenchRun({ children }: { children: ReactNode }) {
     const now = performance.now();
     if (now - lastControlFire.current < 280) return;
     lastControlFire.current = now;
+    primeVictoryVideo();
     (window as Window & { __trenchRun?: { fire: () => void } }).__trenchRun?.fire();
   };
   const replayVictory = () => {
+    playVictoryVideo(true);
     if (!isSoundEnabled()) void setSoundEnabled(true);
-    playVictoryAudio();
+  };
+  const exploreWork = () => {
+    exit();
+    window.setTimeout(() => document.getElementById('work')?.scrollIntoView(), 0);
   };
 
   const locked = mode === 'playing' && hud.distance <= 2500;
@@ -930,23 +1033,67 @@ export function TrenchRun({ children }: { children: ReactNode }) {
         </div>
       ) : null}
 
+      {stageActive ? (
+        <video
+          ref={videoRef}
+          className={mode === 'won' ? 'comms-video' : 'comms-video is-priming'}
+          src="/video/trench-victory.mp4"
+          poster="/images/trench-victory-poster.jpg"
+          playsInline
+          preload="auto"
+          onEnded={(event) => {
+            event.currentTarget.pause();
+          }}
+        />
+      ) : null}
+
       {mode === 'won' ? (
-        <div className="trench-overlay" role="dialog" aria-labelledby="victory-title">
-          <p className="mono">TARGET DESTROYED</p>
-          <h2 id="victory-title">Great shot, kid!</h2>
-          <img src="/images/han-yahoo.gif" alt="Han Solo saying Yahoo!" width={200} height={180} />
-          <p className="mono">
-            Time {hud.time.toFixed(1)}s · Shields {hud.shields} · Targets hit {hud.hits}
-          </p>
-          <div className="hero-actions">
-            <button className="btn" type="button" onClick={replayVictory}>
-              {soundOn ? 'Replay Audio' : 'Play Victory Audio'}
-            </button>
+        <div className="trench-overlay victory-screen" role="dialog" aria-labelledby="victory-title">
+          <p className="comms-pill">● COMMS LOCKED — MILLENNIUM FALCON</p>
+          <p className="mono">INCOMING TRANSMISSION</p>
+          <h2 id="victory-title">ONE IN A MILLION</h2>
+          <p className="victory-quote">Great shot, kid. That was one in a million.</p>
+          <div className="comms-frame">
+            <div className="comms-slot" ref={commsSlotRef} />
+            {tapForSound ? (
+              <button
+                className="tap-sound"
+                type="button"
+                onClick={() => {
+                  const video = videoRef.current;
+                  if (!video) return;
+                  video.muted = false;
+                  setTapForSound(false);
+                  void video.play().catch(() => undefined);
+                }}
+              >
+                Tap for Sound
+              </button>
+            ) : null}
+          </div>
+          <button className="btn comms-replay" type="button" onClick={replayVictory}>
+            Replay
+          </button>
+          <dl className="victory-telemetry">
+            <div>
+              <dt>TARGETS</dt>
+              <dd>{hud.hits}</dd>
+            </div>
+            <div>
+              <dt>SHIELDS</dt>
+              <dd>{hud.shields}</dd>
+            </div>
+            <div>
+              <dt>RUN TIME</dt>
+              <dd>{hud.time.toFixed(1)}s</dd>
+            </div>
+          </dl>
+          <div className="victory-actions">
             <button className="btn btn-primary" type="button" onClick={startFlight}>
-              Play Again
+              Fly Again
             </button>
-            <button className="btn" type="button" onClick={exit}>
-              Back to Portfolio
+            <button className="btn" type="button" onClick={exploreWork}>
+              Explore Work
             </button>
           </div>
         </div>

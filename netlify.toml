@@ -1,5 +1,5 @@
 [build]
-  command   = "corepack enable && rm -rf .next out node_modules/.cache && yarn build && grep -R -q 'How to fly the trench' out && grep -R -q 'Tap to fire' out && grep -R -q 'trench-locked' out && grep -R -q 'trench-scroll-lock' out && grep -R -q 'sound-default-on' out && grep -R -q 'Architecture and approach' out && mkdir -p out/audio && cp public/audio/great-shot-kid.mp3 out/audio/great-shot-kid.mp3 && test \"$(stat -c%s out/audio/great-shot-kid.mp3)\" = \"100894\""
+  command   = "corepack enable && rm -rf .next out node_modules/.cache && yarn build && grep -R -q 'How to fly the trench' out && grep -R -q 'Tap to fire' out && grep -R -q 'trench-locked' out && grep -R -q 'trench-scroll-lock' out && grep -R -q 'sound-default-on' out && grep -R -q 'Architecture and approach' out && grep -R -q 'ONE IN A MILLION' out && mkdir -p out/video && cp public/video/trench-victory.mp4 out/video/trench-victory.mp4 && test \"$(stat -c%s out/video/trench-victory.mp4)\" = \"337117\"""
   publish   = "out"
 
 [functions]

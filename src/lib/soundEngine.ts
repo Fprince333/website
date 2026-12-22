@@ -10,13 +10,12 @@ type SoundName =
   | 'lock'
   | 'torpedo'
   | 'boom'
+  | 'detonate'
   | 'victory';
 
 let context: AudioContext | null = null;
 let enabled = true;
 let unlockArmed = false;
-let victoryClip: HTMLAudioElement | null = null;
-let victoryPrimed = false;
 
 function getContext() {
   if (typeof window === 'undefined') return null;
@@ -57,43 +56,9 @@ export function isSoundEnabled() {
   return enabled;
 }
 
-function getVictoryClip() {
-  if (typeof window === 'undefined') return null;
-  if (!victoryClip) {
-    victoryClip = new Audio('/audio/great-shot-kid.mp3');
-    victoryClip.preload = 'auto';
-  }
-  return victoryClip;
-}
-
 export function unlockAudio() {
   const ctx = getContext();
   if (ctx?.state === 'suspended') void ctx.resume();
-  primeVictoryAudio();
-}
-
-function primeVictoryAudio() {
-  const clip = getVictoryClip();
-  if (!clip || victoryPrimed || !clip.paused) return;
-  clip.muted = true;
-  const attempt = clip.play();
-  victoryPrimed = true;
-  if (!attempt) {
-    clip.pause();
-    clip.currentTime = 0;
-    clip.muted = false;
-    return;
-  }
-  void attempt
-    .then(() => {
-      clip.pause();
-      clip.currentTime = 0;
-      clip.muted = false;
-    })
-    .catch(() => {
-      victoryPrimed = false;
-      clip.muted = false;
-    });
 }
 
 export async function setSoundEnabled(next: boolean) {
@@ -170,6 +135,12 @@ function playTones(ctx: AudioContext, name: SoundName) {
     tone(ctx, 160, now + 0.05, 0.28, 0.04, 'square');
     return;
   }
+  if (name === 'detonate') {
+    tone(ctx, 48, now, 0.7, 0.08, 'sawtooth');
+    tone(ctx, 72, now + 0.04, 0.55, 0.05, 'square');
+    tone(ctx, 140, now + 0.08, 0.4, 0.03, 'triangle');
+    return;
+  }
   if (name === 'victory') {
     tone(ctx, 523.25, now, 0.14, 0.03, 'triangle');
     tone(ctx, 659.25, now + 0.1, 0.14, 0.028, 'triangle');
@@ -183,27 +154,3 @@ function playTones(ctx: AudioContext, name: SoundName) {
   tone(ctx, 783.99, now + 0.16, 0.22, 0.024, 'triangle');
 }
 
-export function stopVictoryAudio() {
-  if (!victoryClip) return;
-  victoryClip.pause();
-  victoryClip.currentTime = 0;
-  victoryClip.muted = false;
-}
-
-export function playVictoryAudio() {
-  if (!enabled) return;
-  const ctx = getContext();
-  if (ctx?.state === 'suspended') void ctx.resume();
-  const clip = getVictoryClip();
-  if (!clip) {
-    playSound('victory');
-    return;
-  }
-  clip.muted = false;
-  clip.currentTime = 0;
-  const attempt = clip.play();
-  if (!attempt) return;
-  void attempt.catch(() => {
-    playSound('victory');
-  });
-}
