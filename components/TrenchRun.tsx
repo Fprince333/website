@@ -85,7 +85,7 @@ function targetingLabel(distance: number, torpedo: number) {
 export function TrenchRun({ children }: { children: ReactNode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const commsSlotRef = useRef<HTMLDivElement>(null);
+  const blobUrlRef = useRef<string | null>(null);
   const gameRef = useRef<Game>(createGame());
   const modeRef = useRef<Mode>('ambient');
   const keysRef = useRef({ left: false, right: false });
@@ -93,6 +93,9 @@ export function TrenchRun({ children }: { children: ReactNode }) {
   const [hud, setHud] = useState({ distance: 20000, shields: 3, label: 'STAY ON TARGET', hits: 0, time: 0 });
   const [soundOn, setSoundOn] = useState(true);
   const [tapForSound, setTapForSound] = useState(false);
+  const [videoSrc, setVideoSrc] = useState('/video/trench-victory.mp4');
+  const [hasStartedPlaying, setHasStartedPlaying] = useState(false);
+  const [hasEnded, setHasEnded] = useState(false);
   const scrollLockY = useRef<number | null>(null);
 
   const unlockPageScroll = () => {
@@ -149,10 +152,28 @@ export function TrenchRun({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('lws-sound', sync);
   }, []);
 
+  const preloadVictoryVideo = () => {
+    if (blobUrlRef.current) return;
+    void fetch('/video/trench-victory.mp4')
+      .then((response) => {
+        if (!response.ok) throw new Error('victory video fetch failed');
+        return response.blob();
+      })
+      .then((blob) => {
+        if (blobUrlRef.current) return;
+        const url = URL.createObjectURL(blob);
+        blobUrlRef.current = url;
+        if (modeRef.current !== 'won') setVideoSrc(url);
+      })
+      .catch(() => undefined);
+  };
+
   const primeVictoryVideo = () => {
+    preloadVictoryVideo();
     const video = videoRef.current;
     if (!video) return;
     video.muted = true;
+    video.playsInline = true;
     const attempt = video.play();
     if (!attempt) return;
     void attempt
@@ -166,18 +187,34 @@ export function TrenchRun({ children }: { children: ReactNode }) {
   const playVictoryVideo = (withSound: boolean) => {
     const video = videoRef.current;
     if (!video) return;
+    setHasEnded(false);
     video.muted = !withSound;
     video.currentTime = 0;
     const attempt = video.play();
     if (!attempt) return;
     void attempt
-      .then(() => setTapForSound(false))
+      .then(() => {
+        setHasStartedPlaying(true);
+        setTapForSound(false);
+      })
       .catch(() => {
         video.muted = true;
         setTapForSound(withSound);
-        void video.play().catch(() => undefined);
+        void video
+          .play()
+          .then(() => setHasStartedPlaying(true))
+          .catch(() => undefined);
       });
   };
+
+  useEffect(() => {
+    return () => {
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current);
+        blobUrlRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (mode !== 'won') {
@@ -187,34 +224,11 @@ export function TrenchRun({ children }: { children: ReactNode }) {
         video.currentTime = 0;
       }
       setTapForSound(false);
+      setHasStartedPlaying(false);
+      setHasEnded(false);
       return;
     }
     playVictoryVideo(isSoundEnabled());
-  }, [mode]);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    const slot = commsSlotRef.current;
-    if (!video) return;
-    if (mode !== 'won' || !slot) {
-      video.className = 'comms-video is-priming';
-      video.removeAttribute('style');
-      return;
-    }
-    const place = () => {
-      const rect = slot.getBoundingClientRect();
-      video.className = 'comms-video is-live';
-      video.style.position = 'fixed';
-      video.style.left = `${rect.left}px`;
-      video.style.top = `${rect.top}px`;
-      video.style.width = `${rect.width}px`;
-      video.style.height = `${rect.height}px`;
-      video.style.objectFit = 'cover';
-      video.style.zIndex = '6';
-    };
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
   }, [mode]);
 
   useEffect(() => {
@@ -732,6 +746,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
     const fire = () => {
       if (modeRef.current !== 'playing') return;
       unlockAudio();
+      preloadVictoryVideo();
       primeVictoryVideo();
       const game = gameRef.current;
       const now = performance.now();
@@ -872,6 +887,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
 
   const openBriefing = () => {
     unlockAudio();
+    preloadVictoryVideo();
     primeVictoryVideo();
     modeRef.current = 'briefing';
     setMode('briefing');
@@ -879,6 +895,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
   };
   const startFlight = () => {
     unlockAudio();
+    preloadVictoryVideo();
     primeVictoryVideo();
     gameRef.current = createGame();
     modeRef.current = 'playing';
@@ -898,11 +915,17 @@ export function TrenchRun({ children }: { children: ReactNode }) {
     const now = performance.now();
     if (now - lastControlFire.current < 280) return;
     lastControlFire.current = now;
+    unlockAudio();
+    preloadVictoryVideo();
     primeVictoryVideo();
     (window as Window & { __trenchRun?: { fire: () => void } }).__trenchRun?.fire();
   };
   const replayVictory = () => {
-    playVictoryVideo(true);
+    unlockAudio();
+    setHasEnded(false);
+    setHasStartedPlaying(false);
+    if (blobUrlRef.current) setVideoSrc(blobUrlRef.current);
+    playVictoryVideo(isSoundEnabled());
     if (!isSoundEnabled()) void setSoundEnabled(true);
   };
   const exploreWork = () => {
@@ -1033,28 +1056,43 @@ export function TrenchRun({ children }: { children: ReactNode }) {
         </div>
       ) : null}
 
-      {stageActive ? (
-        <video
-          ref={videoRef}
-          className={mode === 'won' ? 'comms-video' : 'comms-video is-priming'}
-          src="/video/trench-victory.mp4"
-          poster="/images/trench-victory-poster.jpg"
-          playsInline
-          preload="auto"
-          onEnded={(event) => {
-            event.currentTarget.pause();
-          }}
-        />
-      ) : null}
-
-      {mode === 'won' ? (
-        <div className="trench-overlay victory-screen" role="dialog" aria-labelledby="victory-title">
+      <div
+        className={mode === 'won' ? 'trench-overlay victory-screen' : 'trench-overlay victory-screen is-priming'}
+        role={mode === 'won' ? 'dialog' : undefined}
+        aria-labelledby={mode === 'won' ? 'victory-title' : undefined}
+        aria-hidden={mode !== 'won'}
+      >
           <p className="comms-pill">● COMMS LOCKED — MILLENNIUM FALCON</p>
           <p className="mono">INCOMING TRANSMISSION</p>
           <h2 id="victory-title">ONE IN A MILLION</h2>
           <p className="victory-quote">Great shot, kid. That was one in a million.</p>
           <div className="comms-frame">
-            <div className="comms-slot" ref={commsSlotRef} />
+            <img
+              className={!hasStartedPlaying && !hasEnded ? 'comms-still is-visible' : 'comms-still'}
+              src="/images/trench-victory-poster.jpg"
+              alt=""
+            />
+            <video
+              ref={videoRef}
+              className={hasEnded ? 'comms-video is-ended' : hasStartedPlaying ? 'comms-video is-playing' : 'comms-video'}
+              src={videoSrc}
+              poster="/images/trench-victory-poster.jpg"
+              playsInline
+              preload="auto"
+              onPlaying={() => {
+                if (modeRef.current === 'won') setHasStartedPlaying(true);
+              }}
+              onEnded={(event) => {
+                event.currentTarget.pause();
+                setHasEnded(true);
+              }}
+            />
+            <img
+              className={hasEnded ? 'comms-still comms-end is-visible' : 'comms-still comms-end'}
+              src="/images/trench-victory-end.jpg"
+              alt="Han Solo and Chewbacca on the Millennium Falcon comms"
+            />
+            <div className="comms-vignette" aria-hidden="true" />
             {tapForSound ? (
               <button
                 className="tap-sound"
@@ -1062,6 +1100,7 @@ export function TrenchRun({ children }: { children: ReactNode }) {
                 onClick={() => {
                   const video = videoRef.current;
                   if (!video) return;
+                  unlockAudio();
                   video.muted = false;
                   setTapForSound(false);
                   void video.play().catch(() => undefined);
@@ -1097,7 +1136,6 @@ export function TrenchRun({ children }: { children: ReactNode }) {
             </button>
           </div>
         </div>
-      ) : null}
 
       {mode === 'lost' ? (
         <div className="trench-overlay" role="dialog" aria-labelledby="defeat-title">

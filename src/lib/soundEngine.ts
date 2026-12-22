@@ -16,6 +16,7 @@ type SoundName =
 let context: AudioContext | null = null;
 let enabled = true;
 let unlockArmed = false;
+let silentUnlockPlayed = false;
 
 function getContext() {
   if (typeof window === 'undefined') return null;
@@ -43,22 +44,36 @@ export function armAudioUnlock() {
   unlockArmed = true;
   const unlock = () => {
     if (enabled) unlockAudio();
-    window.removeEventListener('pointerdown', unlock);
-    window.removeEventListener('keydown', unlock);
-    window.removeEventListener('touchstart', unlock);
+    window.removeEventListener('touchstart', unlock, true);
+    window.removeEventListener('pointerdown', unlock, true);
+    window.removeEventListener('click', unlock, true);
+    window.removeEventListener('keydown', unlock, true);
   };
-  window.addEventListener('pointerdown', unlock, { passive: true });
-  window.addEventListener('keydown', unlock);
-  window.addEventListener('touchstart', unlock, { passive: true });
+  window.addEventListener('touchstart', unlock, { capture: true, passive: true });
+  window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+  window.addEventListener('click', unlock, { capture: true });
+  window.addEventListener('keydown', unlock, { capture: true });
 }
 
 export function isSoundEnabled() {
   return enabled;
 }
 
+export function getAudioContextState() {
+  return context?.state ?? 'missing';
+}
+
 export function unlockAudio() {
   const ctx = getContext();
-  if (ctx?.state === 'suspended') void ctx.resume();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') void ctx.resume();
+  if (silentUnlockPlayed) return;
+  silentUnlockPlayed = true;
+  const buffer = ctx.createBuffer(1, 1, 22050);
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(ctx.destination);
+  source.start(0);
 }
 
 export async function setSoundEnabled(next: boolean) {
@@ -86,6 +101,7 @@ function tone(ctx: AudioContext, frequency: number, start: number, duration: num
 
 export function playSound(name: SoundName) {
   if (!enabled) return;
+  unlockAudio();
   const ctx = getContext();
   if (!ctx) return;
   if (ctx.state === 'suspended') void ctx.resume();
@@ -153,4 +169,3 @@ function playTones(ctx: AudioContext, name: SoundName) {
   tone(ctx, 659.25, now + 0.08, 0.16, 0.026, 'sine');
   tone(ctx, 783.99, now + 0.16, 0.22, 0.024, 'triangle');
 }
-

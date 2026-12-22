@@ -651,21 +651,26 @@ body.trench-locked {
   background: color-mix(in srgb, var(--surface-canvas) 78%, transparent);
 }
 
-.comms-video.is-priming {
-  position: fixed;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
-
 .victory-screen {
   align-content: center;
   gap: 0.55rem;
   padding: calc(0.8rem + env(safe-area-inset-top)) 1rem calc(0.8rem + env(safe-area-inset-bottom));
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--surface-canvas) 88%, transparent), color-mix(in srgb, var(--surface-canvas) 96%, transparent));
+}
+
+.trench-overlay.victory-screen.is-priming {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  inset: auto;
+  top: 0;
+  left: -120vw;
+  width: min(100vw, 28rem);
+  height: auto;
+  overflow: visible;
 }
 
 .comms-pill {
@@ -692,42 +697,71 @@ body.trench-locked {
 .comms-frame {
   position: relative;
   width: min(100%, 28rem);
-  aspect-ratio: 2.35 / 1;
+  aspect-ratio: 21 / 9;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  isolation: isolate;
+  border-radius: 1rem;
+  border: 1px solid color-mix(in srgb, var(--accent-magenta) 28%, var(--accent-cyan) 18%);
   background: #05040c;
+  box-shadow: 0 0 40px rgba(232, 121, 249, 0.16);
 }
 
-.comms-frame::after {
-  content: "";
+.comms-still,
+.comms-video {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0 2px,
-    color-mix(in srgb, var(--accent) 10%, transparent) 2px 3px
-  );
-  opacity: 0.35;
-}
-
-.comms-slot,
-.comms-video {
   width: 100%;
   height: 100%;
-}
-
-.comms-video.is-live {
-  display: block;
   object-fit: cover;
   pointer-events: none;
+}
+
+.comms-still {
+  opacity: 0;
+  z-index: 1;
+  transition: opacity 280ms ease;
+}
+
+.comms-still.is-visible {
+  opacity: 1;
+}
+
+.comms-end {
+  z-index: 3;
+}
+
+.comms-video {
+  display: block;
+  z-index: 2;
+  opacity: 0;
+  background: transparent;
+  transition: opacity 280ms ease;
+}
+
+.comms-video.is-playing {
+  opacity: 1;
+}
+
+.comms-video.is-ended {
+  opacity: 0;
+}
+
+.comms-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse at center, transparent 54%, rgba(5, 4, 12, 0.42) 100%),
+    linear-gradient(180deg, rgba(5, 4, 12, 0.18), transparent 18%, transparent 82%, rgba(5, 4, 12, 0.28));
 }
 
 .tap-sound {
   position: absolute;
   right: 0.5rem;
   bottom: 0.5rem;
-  z-index: 2;
+  z-index: 5;
   min-height: 2.75rem;
   padding: 0 0.8rem;
   border: 1px solid var(--accent);
