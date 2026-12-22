@@ -84,6 +84,25 @@ export function TrenchRun({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<Mode>('ambient');
   const [hud, setHud] = useState({ distance: 20000, shields: 3, label: 'STAY ON TARGET', hits: 0, time: 0 });
   const [soundOn, setSoundOn] = useState(false);
+  const scrollLockY = useRef<number | null>(null);
+
+  const unlockPageScroll = () => {
+    if (scrollLockY.current === null) return;
+    const savedScrollY = scrollLockY.current;
+    scrollLockY.current = null;
+    document.documentElement.classList.remove('trench-locked');
+    document.body.classList.remove('trench-locked');
+    document.documentElement.style.overflow = '';
+    document.documentElement.style.overscrollBehavior = '';
+    document.body.style.overflow = '';
+    document.body.style.overscrollBehavior = '';
+    document.body.style.position = '';
+    document.body.style.top = '';
+    document.body.style.left = '';
+    document.body.style.right = '';
+    document.body.style.width = '';
+    window.scrollTo({ top: savedScrollY, left: 0, behavior: 'instant' });
+  };
 
   useEffect(() => {
     modeRef.current = mode;
@@ -93,12 +112,26 @@ export function TrenchRun({ children }: { children: ReactNode }) {
     const locked = mode !== 'ambient';
     document.documentElement.classList.toggle('trench-locked', locked);
     document.body.classList.toggle('trench-locked', locked);
-    if (locked) window.getSelection()?.removeAllRanges();
-    return () => {
-      document.documentElement.classList.remove('trench-locked');
-      document.body.classList.remove('trench-locked');
-    };
+    if (locked) {
+      window.getSelection()?.removeAllRanges();
+      if (scrollLockY.current === null) {
+        scrollLockY.current = window.scrollY;
+        document.documentElement.style.overflow = 'hidden';
+        document.documentElement.style.overscrollBehavior = 'none';
+        document.body.style.overflow = 'hidden';
+        document.body.style.overscrollBehavior = 'none';
+        document.body.style.position = 'fixed';
+        document.body.style.top = `-${scrollLockY.current}px`;
+        document.body.style.left = '0';
+        document.body.style.right = '0';
+        document.body.style.width = '100%';
+      }
+      return;
+    }
+    unlockPageScroll();
   }, [mode]);
+
+  useEffect(() => () => unlockPageScroll(), []);
 
   useEffect(() => {
     const sync = () => setSoundOn(hydrateSoundPreference());

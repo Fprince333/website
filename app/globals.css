@@ -379,7 +379,11 @@ main {
 .trench-stage.is-active {
   position: fixed;
   inset: 0;
-  z-index: 45;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 60;
+  overflow: hidden;
+  overscroll-behavior: none;
   background: var(--surface-canvas);
   touch-action: none;
 }
@@ -395,6 +399,7 @@ body.trench-locked * {
 
 html.trench-locked,
 body.trench-locked {
+  overflow: hidden;
   overscroll-behavior: none;
   touch-action: none;
 }
@@ -429,9 +434,9 @@ body.trench-locked {
 
 .trench-hud-top {
   position: absolute;
-  top: 1rem;
-  left: 1rem;
-  right: 1rem;
+  top: calc(1rem + env(safe-area-inset-top));
+  left: calc(1rem + env(safe-area-inset-left));
+  right: calc(1rem + env(safe-area-inset-right));
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -469,7 +474,7 @@ body.trench-locked {
   position: absolute;
   left: 1rem;
   right: 1rem;
-  bottom: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
@@ -504,7 +509,7 @@ body.trench-locked {
   z-index: 3;
   display: grid;
   place-items: center;
-  padding: 1rem;
+  padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
   background: color-mix(in srgb, var(--surface-canvas) 42%, transparent);
 }
 
@@ -603,7 +608,7 @@ body.trench-locked {
   position: absolute;
   left: 1rem;
   right: 1rem;
-  bottom: 4.6rem;
+  bottom: calc(4.6rem + env(safe-area-inset-bottom));
   margin: 0;
   text-align: center;
   font-family: var(--font-mono);
