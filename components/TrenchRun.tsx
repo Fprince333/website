@@ -6,6 +6,7 @@ import {
   hydrateSoundPreference,
   isSoundEnabled,
   playSound,
+  setGameAudioSessionActive,
   setSoundEnabled,
   unlockAudio,
 } from '@src/lib/soundEngine';
@@ -121,6 +122,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
   useEffect(() => {
     modeRef.current = mode;
+    if (mode !== 'playing') setGameAudioSessionActive(false);
     syncLoopRef.current?.();
   }, [mode]);
 
@@ -152,7 +154,13 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     unlockPageScroll();
   }, [mode]);
 
-  useEffect(() => () => unlockPageScroll(), []);
+  useEffect(
+    () => () => {
+      setGameAudioSessionActive(false);
+      unlockPageScroll();
+    },
+    [],
+  );
 
   useEffect(() => {
     const sync = () => setSoundOn(hydrateSoundPreference());
@@ -177,10 +185,14 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       .catch(() => undefined);
   };
 
+  const videoPrimedRef = useRef(false);
+
   const primeVictoryVideo = () => {
     preloadVictoryVideo();
+    if (videoPrimedRef.current) return;
     const video = videoRef.current;
     if (!video) return;
+    videoPrimedRef.current = true;
     video.muted = true;
     video.playsInline = true;
     const attempt = video.play();
@@ -190,7 +202,9 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         video.pause();
         video.currentTime = 0;
       })
-      .catch(() => undefined);
+      .catch(() => {
+        videoPrimedRef.current = false;
+      });
   };
 
   const playVictoryVideo = (withSound: boolean) => {
@@ -901,7 +915,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
       const ship = project(game.playerX, 0.12, roll);
       ctx.save();
-      const shipFloor = width < 720 ? height - 132 : height - 36;
+      const shipFloor = width < 720 ? height - 116 : height - 108;
       ctx.translate(ship.x, Math.min(shipFloor, ship.y));
       ctx.rotate(game.roll * 0.35);
       ctx.strokeStyle = game.invuln > 0 && Math.floor(time / 80) % 2 === 0 ? palette.magenta : palette.cyan;
@@ -917,7 +931,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
       if (game.muzzle > 0) {
         const shipFlash = project(game.playerX, 0.12, roll);
-        const shipY = Math.min(width < 720 ? height - 132 : height - 36, shipFlash.y);
+        const shipY = Math.min(width < 720 ? height - 116 : height - 108, shipFlash.y);
         ctx.save();
         ctx.globalAlpha = Math.min(1, game.muzzle * 8);
         ctx.fillStyle = '#fff7fb';
@@ -1168,7 +1182,6 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       if (modeRef.current !== 'playing') return;
       unlockAudio();
       preloadVictoryVideo();
-      primeVictoryVideo();
       const game = gameRef.current;
       const now = performance.now();
       if (now - game.lastShot < 150) return;
@@ -1234,6 +1247,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     let tapStart: { x: number; y: number; time: number } | null = null;
     const onPointerDown = (event: PointerEvent) => {
       if (modeRef.current !== 'playing') return;
+      unlockAudio();
       canvas.setPointerCapture(event.pointerId);
       tapStart = { x: event.clientX, y: event.clientY, time: performance.now() };
       steerFromEvent(event.clientX);
@@ -1251,8 +1265,12 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     };
     const blockTouch = (event: TouchEvent) => {
       if (modeRef.current === 'ambient') return;
+      unlockAudio();
       event.preventDefault();
       window.getSelection()?.removeAllRanges();
+    };
+    const onTouchEnd = () => {
+      if (modeRef.current !== 'ambient') unlockAudio();
     };
     const onScroll = () => {
       scrollY = window.scrollY;
@@ -1290,6 +1308,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     canvas.addEventListener('pointercancel', onPointerCancel);
     canvas.addEventListener('touchstart', blockTouch, { passive: false });
     canvas.addEventListener('touchmove', blockTouch, { passive: false });
+    canvas.addEventListener('touchend', onTouchEnd, { passive: true });
 
     const api = {
       start: () => {
@@ -1327,29 +1346,32 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       canvas.removeEventListener('pointercancel', onPointerCancel);
       canvas.removeEventListener('touchstart', blockTouch);
       canvas.removeEventListener('touchmove', blockTouch);
+      canvas.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('lws-stage-surge', onSurge);
     };
   }, []);
 
   const openBriefing = () => {
-    unlockAudio();
     preloadVictoryVideo();
     primeVictoryVideo();
+    unlockAudio();
     modeRef.current = 'briefing';
     setMode('briefing');
     window.dispatchEvent(new Event('lws-trench-briefing'));
   };
   const startFlight = () => {
-    unlockAudio();
     preloadVictoryVideo();
     primeVictoryVideo();
+    setGameAudioSessionActive(true);
+    unlockAudio();
     gameRef.current = createGame();
     flightBlendAt.current = performance.now();
     modeRef.current = 'playing';
     setMode('playing');
-    playSound('click');
+    playSound('deploy');
   };
   const exit = () => {
+    setGameAudioSessionActive(false);
     modeRef.current = 'ambient';
     setMode('ambient');
     window.dispatchEvent(new Event('lws-trench-exit'));
@@ -1360,12 +1382,10 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
   };
   const lastControlFire = useRef(0);
   const fireFromControl = () => {
+    unlockAudio();
     const now = performance.now();
     if (now - lastControlFire.current < 280) return;
     lastControlFire.current = now;
-    unlockAudio();
-    preloadVictoryVideo();
-    primeVictoryVideo();
     (window as Window & { __trenchRun?: { fire: () => void } }).__trenchRun?.fire();
   };
   const replayVictory = () => {
@@ -1494,7 +1514,15 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
             <p>{hud.label}</p>
           </div>
           <p className={locked ? 'trench-hint is-locked' : 'trench-hint'}>
-            {locked ? 'TARGET LOCKED — TAP FIRE!' : 'Drag to steer · Tap to fire · Dodge magenta · Shoot amber'}
+            {locked ? (
+              'TARGET LOCKED — TAP FIRE!'
+            ) : (
+              <>
+                <span className="trench-hint-line">Drag to steer · Tap to fire</span>
+                <span className="trench-hint-sep" aria-hidden="true"> · </span>
+                <span className="trench-hint-line">Dodge magenta · Shoot amber</span>
+              </>
+            )}
           </p>
           <div className="trench-hud-controls">
             <button type="button" className="btn" aria-pressed={soundOn} onClick={toggleSound}>
@@ -1504,7 +1532,6 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
               type="button"
               className={locked ? 'btn btn-primary trench-fire is-locked' : 'btn trench-fire'}
               onPointerDown={(event) => {
-                event.preventDefault();
                 event.stopPropagation();
                 fireFromControl();
               }}

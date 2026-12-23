@@ -546,11 +546,6 @@ body.trench-locked {
     align-items: flex-start;
   }
 
-  .trench-hint {
-    bottom: calc(11.6rem + env(safe-area-inset-bottom));
-    padding-inline: 0.4rem;
-  }
-
   .prompt-row {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -589,9 +584,18 @@ body.trench-locked {
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.6rem;
   pointer-events: auto;
   touch-action: none;
+}
+
+.trench-hud-controls .btn {
+  background: color-mix(in srgb, var(--surface-raised) 86%, transparent);
+}
+
+.trench-hud-controls .btn-primary {
+  background: var(--accent);
 }
 
 .trench-hud-controls button,
@@ -708,13 +712,47 @@ body.trench-locked {
   position: absolute;
   left: 1rem;
   right: 1rem;
-  bottom: calc(8.8rem + env(safe-area-inset-bottom));
-  margin: 0;
+  bottom: calc(58% + 0.95rem);
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 0.35rem 0.75rem;
   text-align: center;
+  text-wrap: balance;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
+  line-height: 1.4;
   color: var(--ink-muted);
   pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .trench-hint {
+    bottom: calc(58% + 0.75rem);
+    max-width: 24rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.72rem;
+  }
+
+  .trench-hint-line {
+    display: block;
+  }
+
+  .trench-hint-sep {
+    display: none;
+  }
+
+  .trench-hud-controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 24rem;
+    margin-inline: auto;
+  }
+
+  .trench-hud-controls .btn {
+    min-width: 0;
+    padding-inline: 0.5rem;
+    font-size: 0.92rem;
+  }
 }
 
 .trench-hint.is-locked {
