@@ -55,7 +55,7 @@ function previewAccent(state: SandboxState) {
 
 function evaluate(state: SandboxState): Check[] {
   const accent = previewAccent(state);
-  const surface = '#131122';
+  const surface = '#0d081c';
   const ratio = contrast(accent, surface);
   const tokenOk = state.accent !== 'raw';
   const contrastOk = ratio >= 4.5;

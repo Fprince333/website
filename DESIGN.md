@@ -2,7 +2,7 @@
 
 ## World
 
-Modern accessible synthwave. Deep twilight surfaces, lavender-tinted ink, and restrained cyan / magenta / amber accents. The homepage is a full-viewport horizon stage: perspective grid, horizon glow, and a bottom cockpit dock that opens Work, Ask Agent, Figma Lab, and Trench Run. Case-study pages stay editorial type on hairline rules. Body text stays high-contrast and unglowed.
+Crisp, modern, accessible synthwave. Midnight-indigo dusk, a sliced coral-to-magenta sun, low-poly wireframe ridges, and a full-width perspective floor. The homepage is a full-viewport horizon stage with a bottom cockpit dock that opens Work, Ask Agent, Figma Lab, and Trench Run. Flight keeps the same indigo sky and switches to a straight targeting-computer trench. Case-study pages stay editorial type on hairline rules. Body text stays high-contrast and unglowed. Surfaces are solid hardware panels with cyan-to-magenta chamfer strokes, never a blurred haze.
 
 ## Themes
 
@@ -16,8 +16,8 @@ Modern accessible synthwave. Deep twilight surfaces, lavender-tinted ink, and re
 
 Semantic CSS custom properties cover surfaces, inks, borders, accents, status colors, spacing, radii, type, measure, and focus. Components consume tokens only.
 
-Night canvas `#0b0a14`, raised `#131122`, overlay `#1b1830`, ink `#f4f0ff`.
-Daylight canvas `#f6f1e6`, raised `#fffdf8`, ink `#1c1433`.
+Night canvas `#090616`, raised `#0d081c`, overlay `#140a29`, ink `#f7f1ff`. Horizon sky runs `#090616` to `#140a29` to `#240d40`.
+Daylight canvas `#f7f4ee`, raised `#fcfaf6`, horizon blush `#f3e4ec`, ink `#1c1433`.
 
 ## Type
 

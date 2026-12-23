@@ -87,6 +87,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
   const blobUrlRef = useRef<string | null>(null);
   const gameRef = useRef<Game>(createGame());
   const modeRef = useRef<Mode>('ambient');
+  const flightBlendAt = useRef(0);
   const keysRef = useRef({ left: false, right: false });
   const [mode, setMode] = useState<Mode>('ambient');
   const [hud, setHud] = useState({ distance: 20000, shields: 3, label: 'STAY ON TARGET', hits: 0, time: 0 });
@@ -269,20 +270,31 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     const colors = () => {
       const styles = getComputedStyle(document.documentElement);
       return {
-        canvas: styles.getPropertyValue('--surface-canvas').trim() || '#0b0a14',
-        ink: styles.getPropertyValue('--ink').trim() || '#f4f0ff',
+        canvas: styles.getPropertyValue('--surface-canvas').trim() || '#090616',
+        ink: styles.getPropertyValue('--ink').trim() || '#f7f1ff',
         cyan: styles.getPropertyValue('--accent-cyan').trim() || '#5ce1ff',
-        magenta: styles.getPropertyValue('--accent-magenta').trim() || '#ff7ad9',
+        magenta: styles.getPropertyValue('--accent-magenta').trim() || '#ff4fb8',
         amber: styles.getPropertyValue('--accent-amber').trim() || '#ffc56b',
         grid: document.documentElement.dataset.theme === 'light' ? '#1d4f5c' : '#7ee7ff',
       };
     };
 
+    let sceneHorizon = 0;
+    let sceneBlend = 0;
+
+    const flightAmount = (time: number) => {
+      const mode = modeRef.current;
+      const inFlight = mode === 'playing' || mode === 'won' || mode === 'lost';
+      if (!inFlight) return 0;
+      if (reduceMotion || flightBlendAt.current === 0) return 1;
+      return Math.min(1, Math.max(0, (time - flightBlendAt.current) / 460));
+    };
+
     const project = (x: number, z: number, roll: number) => {
       const depth = Math.max(0.08, z);
       const scale = 0.11 / depth;
-      const horizon = height * (modeRef.current === 'ambient' ? 0.58 : 0.42);
-      const px = width * 0.5 + (x + roll * 0.12) * scale * width * 0.92 + pointerX * (modeRef.current === 'ambient' ? 16 : 0);
+      const horizon = sceneHorizon || height * (sceneBlend > 0.5 ? 0.42 : 0.58);
+      const px = width * 0.5 + (x + roll * 0.12) * scale * width * 0.92 + pointerX * (sceneBlend < 0.5 ? 10 : 0);
       const py = horizon + (height - horizon) * scale * 0.98 + pointerY * 4;
       return { x: px, y: py, scale: 1 / depth };
     };
@@ -306,27 +318,18 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       const palette = colors();
       const playing = modeRef.current === 'playing';
       const game = gameRef.current;
-      ctx.fillStyle = palette.canvas;
-      ctx.fillRect(0, 0, width, height);
+      const light = document.documentElement.dataset.theme === 'light';
+      const blend = flightAmount(time);
+      sceneBlend = blend;
+      const landscapeHorizon = height * 0.58;
+      const flightHorizon = height * 0.42;
+      const horizon = landscapeHorizon + (flightHorizon - landscapeHorizon) * blend + pointerY * 2;
+      sceneHorizon = horizon;
 
       if (!reduceMotion) {
         pointerX += ((playing ? game.playerX : pointerX) - pointerX) * 0.04;
       }
 
-      ctx.fillStyle = palette.ink;
-      for (const star of stars) {
-        const surge = !reduceMotion && time < surgeUntil ? 4.5 : 1;
-        const drift = reduceMotion ? 0 : (time * 0.00004 * star.z * surge) % 1;
-        const x = ((star.x + drift + pointerX * 0.01) % 1) * width;
-        const y = star.y * height * 0.7;
-        ctx.globalAlpha = 0.25 + star.z * 0.5;
-        ctx.fillRect(x, y, star.z > 0.7 ? 2 : 1, star.z > 0.7 ? 2 : 1);
-      }
-      ctx.globalAlpha = 1;
-
-      const roll = playing ? game.roll : pointerX * 0.08;
-      const horizon = height * (modeRef.current === 'ambient' ? 0.58 : 0.42) + pointerY * 3 + Math.min(scrollY, 40) * 0.015;
-      const light = document.documentElement.dataset.theme === 'light';
       const withAlpha = (hex: string, alpha: number) => {
         const raw = hex.replace('#', '');
         const full = raw.length === 3 ? raw.split('').map((part) => part + part).join('') : raw;
@@ -334,87 +337,280 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         if (Number.isNaN(value)) return hex;
         return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
       };
-      const rim = ctx.createLinearGradient(0, horizon - 28, 0, horizon + 28);
-      rim.addColorStop(0, withAlpha(light ? '#1d4f5c' : palette.cyan, 0));
-      rim.addColorStop(0.5, withAlpha(light ? '#1d4f5c' : palette.cyan, light ? 0.08 : 0.12));
-      rim.addColorStop(1, withAlpha(light ? '#1d4f5c' : palette.magenta, 0));
+      const mixHex = (a: string, b: string, t: number) => {
+        const parse = (hex: string) => {
+          const raw = hex.replace('#', '');
+          const value = Number.parseInt(raw.slice(0, 6), 16);
+          return [(value >> 16) & 255, (value >> 8) & 255, value & 255] as const;
+        };
+        const left = parse(a);
+        const right = parse(b);
+        const channel = (index: number) => Math.round(left[index] + (right[index] - left[index]) * t);
+        return `rgb(${channel(0)}, ${channel(1)}, ${channel(2)})`;
+      };
+
+      const sky = ctx.createLinearGradient(0, 0, 0, Math.max(1, horizon));
+      if (light) {
+        sky.addColorStop(0, '#f7f4ee');
+        sky.addColorStop(0.62, '#f6efe9');
+        sky.addColorStop(1, '#f3e4ec');
+      } else {
+        sky.addColorStop(0, '#090616');
+        sky.addColorStop(0.58, '#140a29');
+        sky.addColorStop(1, '#240d40');
+      }
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, height);
+
+      const floor = ctx.createLinearGradient(0, horizon, 0, height);
+      if (light) {
+        floor.addColorStop(0, '#f0e2ea');
+        floor.addColorStop(1, '#f6eef2');
+      } else {
+        floor.addColorStop(0, '#1a0a32');
+        floor.addColorStop(1, '#0c0618');
+      }
+      ctx.fillStyle = floor;
+      ctx.fillRect(0, horizon, width, height - horizon);
+
+      if (!light) {
+        ctx.fillStyle = '#f4ecff';
+        for (const star of stars) {
+          const surge = !reduceMotion && time < surgeUntil ? 4.5 : 1;
+          const drift = reduceMotion ? 0 : (time * 0.00004 * star.z * surge) % 1;
+          const x = ((star.x + drift + pointerX * 0.008) % 1) * width;
+          const y = star.y * horizon * 0.7;
+          ctx.globalAlpha = 0.28 + star.z * 0.55;
+          ctx.fillRect(x, y, star.z > 0.72 ? 1.6 : 1, star.z > 0.72 ? 1.6 : 1);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      const vanishX = width * 0.5 + pointerX * (blend > 0.5 ? 0 : 8);
+      const roll = playing ? game.roll : pointerX * 0.08;
+      const surge = !reduceMotion && time < surgeUntil ? 4.5 : 1;
+      const scrollRate = (playing ? 0.00055 * PACE : 0.00016) * surge;
+      const scroll = reduceMotion ? 0 : (time * scrollRate) % 1;
+
+      if (blend < 1) {
+        ctx.save();
+        ctx.globalAlpha = 1 - blend;
+        const sunR = Math.max(28, Math.min(width * 0.086, height * 0.086, 76));
+        const sunCy = horizon - sunR * 0.04;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, width, horizon);
+        ctx.clip();
+        ctx.beginPath();
+        ctx.arc(vanishX, sunCy, sunR, 0, Math.PI * 2);
+        ctx.clip();
+        const sunGrad = ctx.createLinearGradient(0, sunCy - sunR, 0, horizon);
+        sunGrad.addColorStop(0, light ? '#e08a58' : '#ff8a4c');
+        sunGrad.addColorStop(1, light ? '#8d3a70' : '#ff2e93');
+        ctx.fillStyle = sunGrad;
+        ctx.fillRect(vanishX - sunR, sunCy - sunR, sunR * 2, sunR * 2);
+        ctx.fillStyle = light ? '#f3e4ec' : '#240d40';
+        let gap = Math.max(2, sunR * 0.028);
+        let band = Math.max(4, sunR * 0.11);
+        for (let y = sunCy - sunR * 0.62; y < horizon; y += band + gap) {
+          ctx.fillRect(vanishX - sunR - 1, y, sunR * 2 + 2, gap);
+          gap += sunR * 0.012;
+          band *= 0.96;
+        }
+        ctx.restore();
+
+        const ridgeH = Math.min(height * 0.145, 108);
+        const inner = Math.min(0.4, 0.5 - (sunR + 18) / Math.max(width, 1));
+        const placeRidge = (points: Array<[number, number]>, from: number, to: number) =>
+          points.map(([nx, peak]) => [from + nx * (to - from), peak] as [number, number]);
+        const drawRidge = (points: Array<[number, number]>, fill: string, stroke: string) => {
+          ctx.beginPath();
+          ctx.moveTo(points[0][0] * width, horizon);
+          for (const [nx, peak] of points) ctx.lineTo(nx * width, horizon - peak * ridgeH);
+          ctx.lineTo(points[points.length - 1][0] * width, horizon);
+          ctx.closePath();
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.moveTo(points[0][0] * width, horizon - points[0][1] * ridgeH);
+          for (const [nx, peak] of points) ctx.lineTo(nx * width, horizon - peak * ridgeH);
+          ctx.stroke();
+          ctx.strokeStyle = light ? '#7a3d78' : '#5ce1ff';
+          ctx.lineWidth = 1;
+          ctx.globalAlpha = (1 - blend) * 0.85;
+          for (let i = 1; i < points.length - 1; i += 2) {
+            const [nx, peak] = points[i];
+            ctx.beginPath();
+            ctx.moveTo(nx * width, horizon - peak * ridgeH);
+            ctx.lineTo(nx * width, horizon);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1 - blend;
+        };
+        drawRidge(
+          placeRidge(
+            [
+              [0, 0.18],
+              [0.12, 0.52],
+              [0.22, 0.26],
+              [0.34, 0.78],
+              [0.44, 0.38],
+              [0.55, 0.96],
+              [0.66, 0.46],
+              [0.76, 0.7],
+              [0.86, 0.3],
+              [0.94, 0.16],
+              [1, 0],
+            ],
+            0,
+            inner,
+          ),
+          light ? '#e7d3de' : '#0c0618',
+          light ? '#8a3d72' : '#ff4fb8',
+        );
+        drawRidge(
+          placeRidge(
+            [
+              [0, 0],
+              [0.06, 0.16],
+              [0.14, 0.32],
+              [0.24, 0.68],
+              [0.34, 0.44],
+              [0.45, 0.94],
+              [0.56, 0.4],
+              [0.66, 0.76],
+              [0.78, 0.28],
+              [0.88, 0.5],
+              [1, 0.2],
+            ],
+            1 - inner,
+            1,
+          ),
+          light ? '#e3d0dc' : '#0b0616',
+          light ? '#6e3a78' : '#7af0ff',
+        );
+
+        const cols = Math.max(12, Math.round(width / 64));
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= cols; i += 1) {
+          const t = i / cols;
+          const edge = Math.abs(t - 0.5) * 2;
+          const color = mixHex(light ? '#0e7490' : '#5ce1ff', light ? '#9b1468' : '#ff4fb8', edge);
+          const rail = ctx.createLinearGradient(0, horizon, 0, height);
+          rail.addColorStop(0, color.replace('rgb', 'rgba').replace(')', ', 0)'));
+          rail.addColorStop(0.16, color.replace('rgb', 'rgba').replace(')', light ? ', 0.62)' : ', 0.45)'));
+          rail.addColorStop(1, color.replace('rgb', 'rgba').replace(')', light ? ', 0.98)' : ', 0.94)'));
+          ctx.strokeStyle = rail;
+          ctx.beginPath();
+          ctx.moveTo(t * width, height + 1);
+          ctx.lineTo(vanishX, horizon);
+          ctx.stroke();
+        }
+        const rows = 15;
+        for (let i = 0; i < rows; i += 1) {
+          const p = ((i + scroll) % rows) / rows;
+          const depth = Math.pow(p, 1.55);
+          const y = horizon + (height - horizon) * depth;
+          const edgeColor = mixHex(light ? '#0e7490' : '#5ce1ff', light ? '#9b1468' : '#c44bff', 0.35);
+          ctx.strokeStyle = edgeColor;
+          ctx.globalAlpha = (1 - blend) * (light ? 0.28 + depth * 0.7 : 0.12 + depth * 0.78);
+          ctx.beginPath();
+          ctx.moveTo(0, Math.round(y) + 0.5);
+          ctx.lineTo(width, Math.round(y) + 0.5);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      const rim = ctx.createLinearGradient(0, horizon - 12, 0, horizon + 12);
+      rim.addColorStop(0, withAlpha(light ? '#9b1468' : '#ff4fb8', 0));
+      rim.addColorStop(0.5, withAlpha(light ? '#9b1468' : '#ff4fb8', light ? 0.16 : 0.28));
+      rim.addColorStop(1, withAlpha(light ? '#0e7490' : '#5ce1ff', 0));
       ctx.fillStyle = rim;
-      ctx.fillRect(0, horizon - 28, width, 56);
-      ctx.strokeStyle = light ? '#1d4f5c' : palette.cyan;
+      ctx.fillRect(0, horizon - 12, width, 24);
+      const hairline = ctx.createLinearGradient(0, 0, width, 0);
+      hairline.addColorStop(0, light ? '#9b1468' : '#ff4fb8');
+      hairline.addColorStop(0.5, light ? '#0e7490' : '#5ce1ff');
+      hairline.addColorStop(1, light ? '#9b1468' : '#ff4fb8');
+      ctx.strokeStyle = hairline;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, Math.round(horizon) + 0.5);
       ctx.lineTo(width, Math.round(horizon) + 0.5);
       ctx.stroke();
 
-      const surge = !reduceMotion && time < surgeUntil ? 4.5 : 1;
-      const scrollRate = (playing ? 0.00055 * PACE : 0.00018) * surge;
-      const scroll = reduceMotion ? 0 : (time * scrollRate) % 1;
-      const vanishX = width * 0.5 + pointerX * (playing ? 0 : 16);
-      const wall = 1.05;
-      const wallTop = 0.42;
-      const nearZ = 0.1;
-      const nearLeft = project(-wall, nearZ, roll);
-      const nearRight = project(wall, nearZ, roll);
-      const topLeft = { x: nearLeft.x, y: nearLeft.y - wallTop * (height - horizon) };
-      const topRight = { x: nearRight.x, y: nearRight.y - wallTop * (height - horizon) };
-      const farTopY = horizon - (horizon - Math.min(topLeft.y, topRight.y)) * 0.08;
-      ctx.strokeStyle = palette.grid;
-      ctx.lineWidth = 1;
-      const gridBase = document.documentElement.dataset.theme === 'light' ? 0.55 : 0.42;
-      ctx.globalAlpha = 0.92;
-      ctx.beginPath();
-      ctx.moveTo(nearLeft.x, nearLeft.y);
-      ctx.lineTo(vanishX, horizon);
-      ctx.moveTo(nearRight.x, nearRight.y);
-      ctx.lineTo(vanishX, horizon);
-      ctx.moveTo(topLeft.x, topLeft.y);
-      ctx.lineTo(vanishX, farTopY);
-      ctx.moveTo(topRight.x, topRight.y);
-      ctx.lineTo(vanishX, farTopY);
-      ctx.moveTo(nearLeft.x, nearLeft.y);
-      ctx.lineTo(topLeft.x, topLeft.y);
-      ctx.moveTo(nearRight.x, nearRight.y);
-      ctx.lineTo(topRight.x, topRight.y);
-      ctx.stroke();
-      for (const lane of [-0.52, 0, 0.52]) {
-        const near = project(lane, nearZ, roll);
+      if (blend > 0) {
+        ctx.save();
+        ctx.globalAlpha = blend;
+        const wall = 1.05;
+        const wallTop = 0.42;
+        const nearZ = 0.1;
+        const nearLeft = project(-wall, nearZ, roll);
+        const nearRight = project(wall, nearZ, roll);
+        const topLeft = { x: nearLeft.x, y: nearLeft.y - wallTop * (height - horizon) };
+        const topRight = { x: nearRight.x, y: nearRight.y - wallTop * (height - horizon) };
+        const farTopY = horizon - (horizon - Math.min(topLeft.y, topRight.y)) * 0.08;
+        ctx.strokeStyle = light ? '#9b1468' : '#ff4fb8';
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(near.x, near.y);
+        ctx.moveTo(topLeft.x, topLeft.y);
+        ctx.lineTo(vanishX, farTopY);
+        ctx.moveTo(topRight.x, topRight.y);
+        ctx.lineTo(vanishX, farTopY);
+        ctx.moveTo(nearLeft.x, nearLeft.y);
+        ctx.lineTo(topLeft.x, topLeft.y);
+        ctx.moveTo(nearRight.x, nearRight.y);
+        ctx.lineTo(topRight.x, topRight.y);
+        ctx.stroke();
+        ctx.strokeStyle = palette.grid;
+        ctx.beginPath();
+        ctx.moveTo(nearLeft.x, nearLeft.y);
+        ctx.lineTo(vanishX, horizon);
+        ctx.moveTo(nearRight.x, nearRight.y);
         ctx.lineTo(vanishX, horizon);
         ctx.stroke();
-      }
-      for (let i = 0; i < 14; i += 1) {
-        const z = 0.12 + (((i / 14) + scroll) % 1) * 0.86;
-        const left = project(-wall, z, roll);
-        const right = project(wall, z, roll);
-        const rise = wallTop * (height - horizon) * (left.scale / nearLeft.scale);
-        ctx.globalAlpha = 0.28 + (1 - z) * 0.62;
-        ctx.beginPath();
-        ctx.moveTo(left.x, left.y);
-        ctx.lineTo(right.x, right.y);
-        ctx.moveTo(left.x, left.y);
-        ctx.lineTo(left.x, left.y - rise);
-        ctx.moveTo(right.x, right.y);
-        ctx.lineTo(right.x, right.y - rise);
-        ctx.stroke();
-      }
-      if (playing) {
-        const tighten = Math.min(1, Math.max(0, 1 - game.distance / 20000));
-        const guide = 0.78 - tighten * 0.22;
-        ctx.strokeStyle = game.distance <= 2500 ? palette.amber : palette.magenta;
-        ctx.globalAlpha = 0.55 + tighten * 0.3;
-        ctx.lineWidth = 1;
-        for (const side of [-guide, guide]) {
-          const near = project(side, nearZ, roll);
+        for (const lane of [-0.52, 0, 0.52]) {
+          const near = project(lane, nearZ, roll);
           ctx.beginPath();
-          ctx.moveTo(near.x, Math.min(height, near.y));
-          ctx.lineTo(vanishX + (near.x - vanishX) * 0.08, horizon);
+          ctx.moveTo(near.x, near.y);
+          ctx.lineTo(vanishX, horizon);
           ctx.stroke();
         }
+        for (let i = 0; i < 14; i += 1) {
+          const z = 0.12 + (((i / 14) + scroll) % 1) * 0.86;
+          const left = project(-wall, z, roll);
+          const right = project(wall, z, roll);
+          const rise = wallTop * (height - horizon) * (left.scale / nearLeft.scale);
+          ctx.globalAlpha = blend * (0.28 + (1 - z) * 0.62);
+          ctx.beginPath();
+          ctx.moveTo(left.x, left.y);
+          ctx.lineTo(right.x, right.y);
+          ctx.moveTo(left.x, left.y);
+          ctx.lineTo(left.x, left.y - rise);
+          ctx.moveTo(right.x, right.y);
+          ctx.lineTo(right.x, right.y - rise);
+          ctx.stroke();
+        }
+        if (playing) {
+          const tighten = Math.min(1, Math.max(0, 1 - game.distance / 20000));
+          const guide = 0.78 - tighten * 0.22;
+          ctx.strokeStyle = game.distance <= 2500 ? palette.amber : palette.magenta;
+          ctx.globalAlpha = blend * (0.55 + tighten * 0.3);
+          ctx.lineWidth = 1;
+          for (const side of [-guide, guide]) {
+            const near = project(side, nearZ, roll);
+            ctx.beginPath();
+            ctx.moveTo(near.x, Math.min(height, near.y));
+            ctx.lineTo(vanishX + (near.x - vanishX) * 0.08, horizon);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
       }
-      ctx.globalAlpha = 1;
 
+      ctx.globalAlpha = 1;
       if (!playing) return;
 
       for (const obstacle of game.obstacles) {
@@ -902,6 +1098,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     const api = {
       start: () => {
         gameRef.current = createGame();
+        flightBlendAt.current = performance.now();
         modeRef.current = 'playing';
         setMode('playing');
       },
@@ -947,6 +1144,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     preloadVictoryVideo();
     primeVictoryVideo();
     gameRef.current = createGame();
+    flightBlendAt.current = performance.now();
     modeRef.current = 'playing';
     setMode('playing');
     playSound('click');
