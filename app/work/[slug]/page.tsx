@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CaseMotion } from '@/components/CaseMotion';
+import { CraftFrame } from '@/components/CraftFrame';
 import { caseStudies, getCaseStudy } from '@/lib/content';
 
 type PageProps = {
@@ -38,7 +39,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
   return (
     <CaseMotion>
     <article className="case-study">
-      <div className="hud-panel-frame case-frame">
+      <CraftFrame className="hud-panel-frame case-frame">
         <div className="hud-panel-surface">
         <header className="case-hero">
           <a className="back-link" href="/#work">
@@ -54,19 +55,19 @@ export default async function CaseStudyPage({ params }: PageProps) {
           </ul>
         </header>
         <div className="prose">
-          <section aria-labelledby="context-heading">
+          <section className="case-block" aria-labelledby="context-heading">
             <h2 id="context-heading">Context</h2>
             {study.context.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}
           </section>
-          <section aria-labelledby="approach-heading">
+          <section className="case-block" aria-labelledby="approach-heading">
             <h2 id="approach-heading">Architecture and approach</h2>
             {study.approach.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}
           </section>
-          <section aria-labelledby="outcomes-heading">
+          <section className="case-block" aria-labelledby="outcomes-heading">
             <h2 id="outcomes-heading">Outcomes</h2>
             <ul className="case-outcomes">
               {study.outcomes.map((item) => (
@@ -80,7 +81,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
           </nav>
         </div>
         </div>
-      </div>
+      </CraftFrame>
     </article>
     </CaseMotion>
   );

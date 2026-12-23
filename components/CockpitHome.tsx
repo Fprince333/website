@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AskAgent } from '@/components/AskAgent';
+import { CraftFrame } from '@/components/CraftFrame';
 import { TrenchRun } from '@/components/TrenchRun';
 import { TriageSandbox } from '@/components/TriageSandbox';
 import { caseStudies, earlierCareer, experience } from '@/lib/content';
@@ -63,7 +64,7 @@ export function CockpitHome() {
   const lastTrigger = useRef<HTMLButtonElement | null>(null);
   const leaveTimer = useRef<number | null>(null);
 
-  const retractMs = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 120);
+  const retractMs = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180);
 
   const clearLeave = () => {
     if (leaveTimer.current) window.clearTimeout(leaveTimer.current);
@@ -80,22 +81,16 @@ export function CockpitHome() {
     }
     setLeaving(true);
     playSound('retract');
-    surgeStage();
     leaveTimer.current = window.setTimeout(() => {
       setLeaving(false);
       next();
     }, wait);
   };
 
-  const surgeStage = () => {
-    window.dispatchEvent(new Event('lws-stage-surge'));
-  };
-
   const showPanel = (next: Panel) => {
     setPanel(next);
     playSound('deploy');
     playSound('typing');
-    surgeStage();
     const hash = next === 'lab' ? '#triage' : `#${next}`;
     if (window.location.hash !== hash) history.replaceState(null, '', hash);
   };
@@ -109,7 +104,8 @@ export function CockpitHome() {
       setTrenchBriefing(false);
     }
     if (panel === next && !leaving) return;
-    afterRetract(Boolean(panel), () => showPanel(next));
+    clearLeave();
+    showPanel(next);
   };
 
   const finishClose = () => {
@@ -134,13 +130,11 @@ export function CockpitHome() {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       return;
     }
-    afterRetract(Boolean(panel), () => {
-      setPanel(null);
-      if (window.location.hash) history.replaceState(null, '', window.location.pathname);
-      playSound('deploy');
-      surgeStage();
-      window.dispatchEvent(new Event('lws-launch-trench'));
-    });
+    clearLeave();
+    setPanel(null);
+    if (window.location.hash) history.replaceState(null, '', window.location.pathname);
+    playSound('deploy');
+    window.dispatchEvent(new Event('lws-launch-trench'));
   };
 
   useEffect(() => {
@@ -210,7 +204,7 @@ export function CockpitHome() {
 
       {panel ? (
         <div className={leaving ? 'hud-panel is-leaving' : 'hud-panel'} role="dialog" aria-modal="true" aria-labelledby="hud-title">
-          <div className="hud-panel-frame" key={panel}>
+          <CraftFrame className="hud-panel-frame">
             <div className={panel === 'agent' ? 'hud-panel-surface is-agent' : 'hud-panel-surface'}>
             {panel === 'agent' ? null : (
             <div className="hud-panel-bar">
@@ -220,17 +214,25 @@ export function CockpitHome() {
               </button>
             </div>
             )}
-            <div className={panel === 'agent' ? 'hud-panel-body is-agent' : 'hud-panel-body'}>
+            <div className={panel === 'agent' ? 'hud-panel-body is-agent' : 'hud-panel-body'} key={panel}>
               {panel === 'work' ? (
                 <div className="hud-work">
                   <p className="hud-lead">Design systems, design-to-code tooling, and product architecture.</p>
                   <div className="work-list">
                     {caseStudies.map((study) => (
-                      <a key={study.slug} className="work-item" href={`/work/${study.slug}/`}>
-                        <h3>{study.title}</h3>
-                        <p>{study.summary}</p>
-                        <span className="work-open">Open</span>
-                      </a>
+                      <CraftFrame key={study.slug} className="work-card">
+                        <a className="work-item" href={`/work/${study.slug}/`}>
+                          <p className="work-card-meta">{study.role}</p>
+                          <h3>{study.title}</h3>
+                          <p>{study.summary}</p>
+                          <ul className="work-card-tags">
+                            {study.stack.map((item) => (
+                              <li key={item}>{item}</li>
+                            ))}
+                          </ul>
+                          <span className="work-open">Open case study</span>
+                        </a>
+                      </CraftFrame>
                     ))}
                   </div>
                   <div className="hud-experience">
@@ -260,11 +262,12 @@ export function CockpitHome() {
               ) : null}
             </div>
             </div>
-          </div>
+          </CraftFrame>
         </div>
       ) : null}
 
-      <nav className="cockpit-dock" aria-label="Cockpit command deck">
+      <CraftFrame className="cockpit-dock">
+        <nav aria-label="Cockpit command deck">
         <div className="cockpit-dock-keys">
           {modules.map((module) => {
             const active = trenchBriefing ? module.id === 'trench' : module.id !== 'trench' && panel === module.id;
@@ -299,7 +302,8 @@ export function CockpitHome() {
             );
           })}
         </div>
-      </nav>
+        </nav>
+      </CraftFrame>
     </div>
   );
 }

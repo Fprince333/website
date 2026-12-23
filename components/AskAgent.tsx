@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { answerLocally, starterPrompts, type AgentCard, type AgentPayload, type AgentTrace } from '@src/data/willKnowledge';
+import { CraftFrame } from '@/components/CraftFrame';
 import { playSound } from '@src/lib/soundEngine';
 
 type Phase = 'idle' | 'tracing' | 'streaming' | 'done';
@@ -311,7 +312,7 @@ export function AskAgent({
 
 function AgentCardView({ card }: { card: AgentCard }) {
   return (
-    <article className="gen-card">
+    <CraftFrame className="gen-card">
       <h3>{card.title}</h3>
       <dl>
         {card.rows.map((row) => {
@@ -324,6 +325,6 @@ function AgentCardView({ card }: { card: AgentCard }) {
           );
         })}
       </dl>
-    </article>
+    </CraftFrame>
   );
 }

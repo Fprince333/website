@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { CraftFrame } from '@/components/CraftFrame';
 import { playSound } from '@src/lib/soundEngine';
 
 type AccentChoice = 'cyan' | 'magenta' | 'amber' | 'raw';
@@ -147,7 +148,8 @@ export function TriageSandbox() {
 
   return (
     <div className="triage">
-      <section className="triage-panel" aria-labelledby="figma-event-heading">
+      <CraftFrame className="triage-panel" >
+      <section aria-labelledby="figma-event-heading">
         <h3 id="figma-event-heading">Figma change event</h3>
         <div className="scenario-list">
           <button type="button" onClick={() => apply({ ...initial })}>
@@ -209,8 +211,10 @@ export function TriageSandbox() {
           Run triage
         </button>
       </section>
+      </CraftFrame>
 
-      <section className="triage-panel" aria-labelledby="agent-triage-heading">
+      <CraftFrame className="triage-panel">
+      <section aria-labelledby="agent-triage-heading">
         <h3 id="agent-triage-heading">Agent triage</h3>
         <p className="mono">figma-change-triage</p>
         <ul className="check-list">
@@ -229,8 +233,10 @@ export function TriageSandbox() {
           </button>
         ) : null}
       </section>
+      </CraftFrame>
 
-      <section className="triage-panel" aria-labelledby="preview-heading">
+      <CraftFrame className="triage-panel">
+      <section aria-labelledby="preview-heading">
         <h3 id="preview-heading">Live preview</h3>
         <div className="preview-pair">
           <div
@@ -276,6 +282,7 @@ export function TriageSandbox() {
           </tbody>
         </table>
       </section>
+      </CraftFrame>
     </div>
   );
 }

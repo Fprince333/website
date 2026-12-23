@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { CraftFrame } from '@/components/CraftFrame';
 import {
   hydrateSoundPreference,
   isSoundEnabled,
@@ -1228,7 +1229,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
       {mode === 'briefing' ? (
         <div className="hud-panel trench-briefing" role="dialog" aria-modal="true" aria-labelledby="briefing-title">
-          <div className="hud-panel-frame">
+          <CraftFrame className="hud-panel-frame">
             <div className="hud-panel-surface">
             <div className="hud-panel-bar">
               <h2 id="briefing-title">How to fly the trench</h2>
@@ -1273,7 +1274,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
             </div>
             </div>
             </div>
-          </div>
+          </CraftFrame>
         </div>
       ) : null}
 
@@ -1321,7 +1322,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         aria-labelledby={mode === 'won' ? 'victory-title' : undefined}
         aria-hidden={mode !== 'won'}
       >
-        <div className="hud-panel-frame victory-frame">
+        <CraftFrame className="hud-panel-frame victory-frame">
           <div className="hud-panel-surface">
           <div className="hud-panel-bar">
             <h2 id="victory-title">ONE IN A MILLION</h2>
@@ -1404,12 +1405,12 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
           </div>
           </div>
           </div>
-        </div>
+        </CraftFrame>
         </div>
 
       {mode === 'lost' ? (
         <div className="trench-overlay" role="dialog" aria-labelledby="defeat-title">
-          <div className="hud-panel-frame defeat-frame">
+          <CraftFrame className="hud-panel-frame defeat-frame">
             <div className="hud-panel-surface">
             <div className="hud-panel-bar">
               <h2 id="defeat-title">Try Again</h2>
@@ -1429,7 +1430,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
               </div>
             </div>
             </div>
-          </div>
+          </CraftFrame>
         </div>
       ) : null}
     </div>
