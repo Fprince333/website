@@ -202,7 +202,8 @@ h3 { font-size: 1.25rem; }
 }
 
 .site-shell {
-  min-height: 100vh;
+  min-height: 100%;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -333,7 +334,9 @@ main {
 }
 
 .cockpit-home .hero {
-  min-height: 100dvh;
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
   padding: 0;
   border-bottom: 0;
 }
@@ -370,12 +373,34 @@ main {
   color: var(--ink);
 }
 
+html:has(.cockpit-home),
+body:has(.cockpit-home) {
+  height: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body:has(.cockpit-home) .site-shell,
+.cockpit-home,
+.cockpit-home .hero,
+.cockpit-home .trench-stage {
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
 body:has(.cockpit-home) .site-footer {
   display: none;
 }
 
 body:has(.cockpit-home) main {
-  min-height: 100dvh;
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
 }
 
 body.trench-locked .site-header,
@@ -391,7 +416,8 @@ body.trench-locked .cockpit-dock {
 }
 
 .cockpit-home .trench-stage {
-  min-height: 100dvh;
+  height: 100%;
+  min-height: 0;
   padding-bottom: 0;
 }
 
@@ -451,7 +477,7 @@ body.trench-locked .cockpit-dock {
 .trench-stage.is-active {
   position: fixed;
   inset: 0;
-  width: 100vw;
+  width: 100%;
   height: 100dvh;
   --trench-scroll-lock: 1;
   z-index: 60;
@@ -1637,7 +1663,9 @@ body.trench-locked {
   }
 
   .cockpit-home .hero {
-    min-height: 100dvh;
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
     padding: 0;
   }
 

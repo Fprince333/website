@@ -320,18 +320,47 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
       const roll = playing ? game.roll : pointerX * 0.08;
       const horizon = height * (modeRef.current === 'ambient' ? 0.58 : 0.42) + pointerY * 3 + Math.min(scrollY, 40) * 0.015;
-      const glow = ctx.createLinearGradient(0, horizon - 70, 0, horizon + 30);
-      glow.addColorStop(0, 'transparent');
-      glow.addColorStop(0.5, palette.cyan);
-      glow.addColorStop(0.75, palette.magenta);
-      glow.addColorStop(1, palette.amber);
-      ctx.globalAlpha = 0.2;
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, horizon - 80, width, 120);
+      const light = document.documentElement.dataset.theme === 'light';
+      const withAlpha = (hex: string, alpha: number) => {
+        const raw = hex.replace('#', '');
+        const full = raw.length === 3 ? raw.split('').map((part) => part + part).join('') : raw;
+        const value = Number.parseInt(full.slice(0, 6), 16);
+        if (Number.isNaN(value)) return hex;
+        return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
+      };
+      const sky = ctx.createLinearGradient(0, horizon - 170, 0, horizon);
+      sky.addColorStop(0, withAlpha(palette.canvas, 0));
+      sky.addColorStop(0.62, withAlpha(palette.cyan, light ? 0.1 : 0.16));
+      sky.addColorStop(1, withAlpha(palette.magenta, light ? 0.16 : 0.28));
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, horizon - 170, width, 170);
+      const floor = ctx.createLinearGradient(0, horizon, 0, horizon + 190);
+      floor.addColorStop(0, withAlpha(palette.magenta, light ? 0.14 : 0.24));
+      floor.addColorStop(0.28, withAlpha(palette.cyan, light ? 0.08 : 0.12));
+      floor.addColorStop(1, withAlpha(palette.canvas, 0));
+      ctx.fillStyle = floor;
+      ctx.fillRect(0, horizon, width, 190);
+      const bloom = ctx.createRadialGradient(width * 0.5, horizon, 6, width * 0.5, horizon, Math.max(220, width * 0.48));
+      bloom.addColorStop(0, withAlpha(palette.cyan, light ? 0.28 : 0.42));
+      bloom.addColorStop(0.42, withAlpha(palette.magenta, light ? 0.12 : 0.2));
+      bloom.addColorStop(1, withAlpha(palette.canvas, 0));
+      ctx.fillStyle = bloom;
+      ctx.fillRect(0, horizon - 120, width, 240);
+      ctx.strokeStyle = palette.cyan;
+      ctx.globalAlpha = light ? 0.8 : 0.95;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(0, horizon + 0.5);
+      ctx.lineTo(width, horizon + 0.5);
+      ctx.stroke();
       ctx.globalAlpha = 1;
 
       const scrollRate = playing ? 0.00055 * PACE : 0.00018;
       const scroll = reduceMotion ? 0 : (time * scrollRate) % 1;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, horizon, width, height - horizon);
+      ctx.clip();
       ctx.strokeStyle = palette.grid;
       ctx.lineWidth = 1;
       const gridBase = document.documentElement.dataset.theme === 'light' ? 0.38 : 0.18;
@@ -356,10 +385,11 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         for (let step = 0; step <= 18; step += 1) {
           const point = project(lane, step / 18, roll);
           if (step === 0) ctx.moveTo(point.x, point.y);
-          else ctx.lineTo(point.x, point.y);
+          else         ctx.lineTo(point.x, point.y);
         }
         ctx.stroke();
       }
+      ctx.restore();
       ctx.globalAlpha = 1;
 
       if (!playing) return;
