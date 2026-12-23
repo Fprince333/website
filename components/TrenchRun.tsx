@@ -279,12 +279,12 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     };
 
     const project = (x: number, z: number, roll: number) => {
-      const depth = Math.max(0.04, z);
-      const scale = 1 / depth;
+      const depth = Math.max(0.08, z);
+      const scale = 0.11 / depth;
       const horizon = height * (modeRef.current === 'ambient' ? 0.58 : 0.42);
-      const px = width * 0.5 + (x + roll * 0.15) * scale * width * 0.18 + pointerX * (modeRef.current === 'ambient' ? 16 : 0);
-      const py = horizon + (1 - depth) * (height - horizon) * 0.92 + pointerY * 4;
-      return { x: px, y: py, scale };
+      const px = width * 0.5 + (x + roll * 0.12) * scale * width * 0.92 + pointerX * (modeRef.current === 'ambient' ? 16 : 0);
+      const py = horizon + (height - horizon) * scale * 0.98 + pointerY * 4;
+      return { x: px, y: py, scale: 1 / depth };
     };
 
     const burst = (x: number, y: number, color: string) => {
@@ -369,39 +369,69 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       const surge = !reduceMotion && time < surgeUntil ? 4.5 : 1;
       const scrollRate = (playing ? 0.00055 * PACE : 0.00018) * surge;
       const scroll = reduceMotion ? 0 : (time * scrollRate) % 1;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, horizon, width, height - horizon);
-      ctx.clip();
+      const vanishX = width * 0.5 + pointerX * (playing ? 0 : 16);
+      const wall = 1.05;
+      const wallTop = 0.42;
+      const nearZ = 0.1;
+      const nearLeft = project(-wall, nearZ, roll);
+      const nearRight = project(wall, nearZ, roll);
+      const topLeft = { x: nearLeft.x, y: nearLeft.y - wallTop * (height - horizon) };
+      const topRight = { x: nearRight.x, y: nearRight.y - wallTop * (height - horizon) };
+      const farTopY = horizon - (horizon - Math.min(topLeft.y, topRight.y)) * 0.08;
       ctx.strokeStyle = palette.grid;
       ctx.lineWidth = 1;
-      const gridBase = document.documentElement.dataset.theme === 'light' ? 0.38 : 0.18;
-      for (let i = 0; i < 16; i += 1) {
-        const z = ((i / 16) + scroll) % 1;
-        const left = project(-1.15, z, roll);
-        const right = project(1.15, z, roll);
-        ctx.globalAlpha = gridBase + (1 - z) * 0.45;
+      const gridBase = document.documentElement.dataset.theme === 'light' ? 0.42 : 0.28;
+      ctx.globalAlpha = gridBase + 0.35;
+      ctx.beginPath();
+      ctx.moveTo(nearLeft.x, nearLeft.y);
+      ctx.lineTo(vanishX, horizon);
+      ctx.moveTo(nearRight.x, nearRight.y);
+      ctx.lineTo(vanishX, horizon);
+      ctx.moveTo(topLeft.x, topLeft.y);
+      ctx.lineTo(vanishX, farTopY);
+      ctx.moveTo(topRight.x, topRight.y);
+      ctx.lineTo(vanishX, farTopY);
+      ctx.moveTo(nearLeft.x, nearLeft.y);
+      ctx.lineTo(topLeft.x, topLeft.y);
+      ctx.moveTo(nearRight.x, nearRight.y);
+      ctx.lineTo(topRight.x, topRight.y);
+      ctx.stroke();
+      for (const lane of [-0.52, 0, 0.52]) {
+        const near = project(lane, nearZ, roll);
         ctx.beginPath();
-        ctx.moveTo(left.x, left.y - 90 * left.scale);
-        ctx.lineTo(left.x, left.y);
-        ctx.lineTo(right.x, right.y);
-        ctx.lineTo(right.x, right.y - 90 * right.scale);
+        ctx.moveTo(near.x, near.y);
+        ctx.lineTo(vanishX, horizon);
         ctx.stroke();
+      }
+      for (let i = 0; i < 14; i += 1) {
+        const z = 0.12 + (((i / 14) + scroll) % 1) * 0.86;
+        const left = project(-wall, z, roll);
+        const right = project(wall, z, roll);
+        const rise = wallTop * (height - horizon) * (left.scale / nearLeft.scale);
+        ctx.globalAlpha = gridBase + (1 - z) * 0.4;
         ctx.beginPath();
         ctx.moveTo(left.x, left.y);
         ctx.lineTo(right.x, right.y);
+        ctx.moveTo(left.x, left.y);
+        ctx.lineTo(left.x, left.y - rise);
+        ctx.moveTo(right.x, right.y);
+        ctx.lineTo(right.x, right.y - rise);
         ctx.stroke();
       }
-      for (const lane of [-1.15, -0.38, 0.38, 1.15]) {
-        ctx.beginPath();
-        for (let step = 0; step <= 18; step += 1) {
-          const point = project(lane, step / 18, roll);
-          if (step === 0) ctx.moveTo(point.x, point.y);
-          else         ctx.lineTo(point.x, point.y);
+      if (playing) {
+        const tighten = Math.min(1, Math.max(0, 1 - game.distance / 20000));
+        const guide = 0.78 - tighten * 0.22;
+        ctx.strokeStyle = game.distance <= 2500 ? palette.amber : palette.magenta;
+        ctx.globalAlpha = 0.55 + tighten * 0.3;
+        ctx.lineWidth = 1;
+        for (const side of [-guide, guide]) {
+          const near = project(side, nearZ, roll);
+          ctx.beginPath();
+          ctx.moveTo(near.x, Math.min(height, near.y));
+          ctx.lineTo(vanishX + (near.x - vanishX) * 0.08, horizon);
+          ctx.stroke();
         }
-        ctx.stroke();
       }
-      ctx.restore();
       ctx.globalAlpha = 1;
 
       if (!playing) return;
