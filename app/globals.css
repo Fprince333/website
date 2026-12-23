@@ -1008,6 +1008,24 @@ body.trench-locked {
   transform: translateY(1px);
 }
 
+.dock-key::after {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent-cyan), var(--accent-magenta), transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dock-key.is-pressed::after,
+.dock-key:active::after {
+  opacity: 1;
+  animation: dock-scan 220ms linear both;
+}
+
 .dock-label {
   font-size: 0.68rem;
   letter-spacing: 0.01em;
@@ -1099,6 +1117,7 @@ body.trench-locked {
   display: block;
   width: min(100%, var(--page));
   margin-inline: auto;
+  transform-origin: center;
 }
 
 .case-frame .hud-panel-surface {
@@ -2103,8 +2122,15 @@ body.trench-locked {
     transform: translateY(1px) scale(0.985);
   }
 
-  .hud-panel .hud-panel-frame {
-    animation: hud-deploy 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  .hud-panel .hud-panel-frame,
+  .case-frame {
+    animation: hud-deploy 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: center;
+  }
+
+  .hud-panel .hud-panel-body,
+  .case-frame .hud-panel-surface {
+    animation: hud-content 180ms 70ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .hud-panel.is-leaving .hud-panel-frame {
@@ -2113,13 +2139,24 @@ body.trench-locked {
 }
 
 @keyframes hud-deploy {
+  0% { opacity: 0.15; transform: scaleY(0.035); filter: brightness(1.7); }
+  62% { opacity: 1; transform: scaleY(1.012); filter: brightness(1.15); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes hud-retract {
+  from { opacity: 1; transform: none; filter: none; }
+  to { opacity: 0; transform: scaleY(0.04); filter: brightness(1.5); }
+}
+
+@keyframes hud-content {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
 
-@keyframes hud-retract {
-  from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: translateY(6px); }
+@keyframes dock-scan {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(3.1rem); opacity: 0; }
 }
 
 @keyframes rise {

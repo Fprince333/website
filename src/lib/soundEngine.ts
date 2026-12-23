@@ -5,6 +5,9 @@ type SoundName =
   | 'click'
   | 'toggle'
   | 'chime'
+  | 'deploy'
+  | 'retract'
+  | 'typing'
   | 'laser'
   | 'hit'
   | 'lock'
@@ -12,6 +15,21 @@ type SoundName =
   | 'boom'
   | 'detonate'
   | 'victory';
+
+const SAMPLE_URLS = {
+  click: '/static/sound/click.mp3',
+  deploy: '/static/sound/deploy.mp3',
+  typing: '/static/sound/typing.mp3',
+  ask: '/static/sound/ask.mp3',
+  error: '/static/sound/error.mp3',
+  information: '/static/sound/information.mp3',
+  warning: '/static/sound/warning.mp3',
+} as const;
+
+type SampleName = keyof typeof SAMPLE_URLS;
+
+const buffers: Partial<Record<SampleName, AudioBuffer>> = {};
+let preloadStarted = false;
 
 let context: AudioContext | null = null;
 let enabled = true;
@@ -67,13 +85,61 @@ export function unlockAudio() {
   const ctx = getContext();
   if (!ctx) return;
   if (ctx.state === 'suspended') void ctx.resume();
-  if (silentUnlockPlayed) return;
-  silentUnlockPlayed = true;
-  const buffer = ctx.createBuffer(1, 1, 22050);
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-  source.connect(ctx.destination);
-  source.start(0);
+  if (!silentUnlockPlayed) {
+    silentUnlockPlayed = true;
+    const buffer = ctx.createBuffer(1, 1, 22050);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
+  }
+  void preloadSamples();
+}
+
+async function preloadSamples() {
+  const ctx = getContext();
+  if (!ctx || preloadStarted) return;
+  preloadStarted = true;
+  await Promise.all(
+    (Object.keys(SAMPLE_URLS) as SampleName[]).map(async (name) => {
+      try {
+        const response = await fetch(SAMPLE_URLS[name]);
+        if (!response.ok) return;
+        const data = await response.arrayBuffer();
+        buffers[name] = await ctx.decodeAudioData(data.slice(0));
+      } catch {
+        preloadStarted = false;
+      }
+    }),
+  );
+}
+
+function playSample(name: SampleName, reverse = false) {
+  const ctx = getContext();
+  const buffer = ctx ? buffers[name] : undefined;
+  if (ctx && buffer) {
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    gain.gain.value = 0.6;
+    if (reverse) {
+      const reversed = ctx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
+      for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+        const input = buffer.getChannelData(channel);
+        const output = reversed.getChannelData(channel);
+        for (let i = 0; i < input.length; i += 1) output[i] = input[input.length - 1 - i];
+      }
+      source.buffer = reversed;
+    } else {
+      source.buffer = buffer;
+    }
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    source.start(0);
+    return;
+  }
+  const audio = new Audio(SAMPLE_URLS[name]);
+  audio.volume = 0.6;
+  void audio.play().catch(() => undefined);
 }
 
 export async function setSoundEnabled(next: boolean) {
@@ -103,9 +169,26 @@ export function playSound(name: SoundName) {
   if (!enabled) return;
   unlockAudio();
   const ctx = getContext();
-  if (!ctx) return;
-  if (ctx.state === 'suspended') void ctx.resume();
+  if (ctx?.state === 'suspended') void ctx.resume();
 
+  if (name === 'click') {
+    playSample('click');
+    return;
+  }
+  if (name === 'chime' || name === 'deploy') {
+    playSample('deploy');
+    return;
+  }
+  if (name === 'retract') {
+    playSample('deploy', true);
+    return;
+  }
+  if (name === 'typing') {
+    playSample('typing');
+    return;
+  }
+
+  if (!ctx) return;
   return playTones(ctx, name);
 }
 

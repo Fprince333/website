@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { CaseMotion } from '@/components/CaseMotion';
 import { caseStudies, getCaseStudy } from '@/lib/content';
 
 type PageProps = {
@@ -35,6 +36,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
   const next = caseStudies[(index + 1) % caseStudies.length];
 
   return (
+    <CaseMotion>
     <article className="case-study">
       <div className="hud-panel-frame case-frame">
         <div className="hud-panel-surface">
@@ -80,5 +82,6 @@ export default async function CaseStudyPage({ params }: PageProps) {
         </div>
       </div>
     </article>
+    </CaseMotion>
   );
 }

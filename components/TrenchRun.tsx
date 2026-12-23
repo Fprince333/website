@@ -244,7 +244,12 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     let pointerX = 0;
     let pointerY = 0;
     let scrollY = 0;
+    let surgeUntil = 0;
     let running = true;
+    const onSurge = () => {
+      if (!reduceMotion) surgeUntil = performance.now() + 420;
+    };
+    window.addEventListener('lws-stage-surge', onSurge);
     const stars = Array.from({ length: 80 }, () => ({
       x: Math.random(),
       y: Math.random(),
@@ -310,7 +315,8 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
       ctx.fillStyle = palette.ink;
       for (const star of stars) {
-        const drift = reduceMotion ? 0 : (time * 0.00004 * star.z) % 1;
+        const surge = !reduceMotion && time < surgeUntil ? 4.5 : 1;
+        const drift = reduceMotion ? 0 : (time * 0.00004 * star.z * surge) % 1;
         const x = ((star.x + drift + pointerX * 0.01) % 1) * width;
         const y = star.y * height * 0.7;
         ctx.globalAlpha = 0.25 + star.z * 0.5;
@@ -360,7 +366,8 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       ctx.lineTo(width, horizon + 0.5);
       ctx.stroke();
 
-      const scrollRate = playing ? 0.00055 * PACE : 0.00018;
+      const surge = !reduceMotion && time < surgeUntil ? 4.5 : 1;
+      const scrollRate = (playing ? 0.00055 * PACE : 0.00018) * surge;
       const scroll = reduceMotion ? 0 : (time * scrollRate) % 1;
       ctx.save();
       ctx.beginPath();
@@ -911,6 +918,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       canvas.removeEventListener('pointercancel', onPointerCancel);
       canvas.removeEventListener('touchstart', blockTouch);
       canvas.removeEventListener('touchmove', blockTouch);
+      window.removeEventListener('lws-stage-surge', onSurge);
     };
   }, []);
 

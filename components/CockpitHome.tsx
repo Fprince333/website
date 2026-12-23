@@ -79,15 +79,23 @@ export function CockpitHome() {
       return;
     }
     setLeaving(true);
+    playSound('retract');
+    surgeStage();
     leaveTimer.current = window.setTimeout(() => {
       setLeaving(false);
       next();
     }, wait);
   };
 
+  const surgeStage = () => {
+    window.dispatchEvent(new Event('lws-stage-surge'));
+  };
+
   const showPanel = (next: Panel) => {
     setPanel(next);
-    playSound('chime');
+    playSound('deploy');
+    playSound('typing');
+    surgeStage();
     const hash = next === 'lab' ? '#triage' : `#${next}`;
     if (window.location.hash !== hash) history.replaceState(null, '', hash);
   };
@@ -129,6 +137,8 @@ export function CockpitHome() {
     afterRetract(Boolean(panel), () => {
       setPanel(null);
       if (window.location.hash) history.replaceState(null, '', window.location.pathname);
+      playSound('deploy');
+      surgeStage();
       window.dispatchEvent(new Event('lws-launch-trench'));
     });
   };
