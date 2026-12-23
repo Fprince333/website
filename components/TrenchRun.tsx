@@ -88,6 +88,8 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
   const blobUrlRef = useRef<string | null>(null);
   const gameRef = useRef<Game>(createGame());
   const modeRef = useRef<Mode>('ambient');
+  const hiddenRef = useRef(identityHidden);
+  const syncLoopRef = useRef<(() => void) | null>(null);
   const flightBlendAt = useRef(0);
   const keysRef = useRef({ left: false, right: false });
   const [mode, setMode] = useState<Mode>('ambient');
@@ -119,7 +121,13 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
   useEffect(() => {
     modeRef.current = mode;
+    syncLoopRef.current?.();
   }, [mode]);
+
+  useEffect(() => {
+    hiddenRef.current = identityHidden;
+    syncLoopRef.current?.();
+  }, [identityHidden]);
 
   useEffect(() => {
     const locked = mode === 'playing' || mode === 'won' || mode === 'lost';
@@ -258,26 +266,298 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       z: 0.2 + Math.random() * 0.8,
     }));
 
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = rect.width;
-      height = rect.height;
-      canvas.width = Math.max(1, Math.floor(width * dpr));
-      canvas.height = Math.max(1, Math.floor(height * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let canvasPixelW = 0;
+    let canvasPixelH = 0;
+    let lastDpr = 0;
+
+    type Palette = {
+      light: boolean;
+      canvas: string;
+      ink: string;
+      cyan: string;
+      magenta: string;
+      amber: string;
+      grid: string;
     };
 
-    const colors = () => {
+    const readPalette = (): Palette => {
       const styles = getComputedStyle(document.documentElement);
+      const light = document.documentElement.dataset.theme === 'light';
       return {
+        light,
         canvas: styles.getPropertyValue('--surface-canvas').trim() || '#090616',
         ink: styles.getPropertyValue('--ink').trim() || '#f7f1ff',
         cyan: styles.getPropertyValue('--accent-cyan').trim() || '#5ce1ff',
         magenta: styles.getPropertyValue('--accent-magenta').trim() || '#ff4fb8',
         amber: styles.getPropertyValue('--accent-amber').trim() || '#ffc56b',
-        grid: document.documentElement.dataset.theme === 'light' ? '#1d4f5c' : '#7ee7ff',
+        grid: light ? '#1d4f5c' : '#7ee7ff',
       };
+    };
+
+    let palette = readPalette();
+
+    const withAlpha = (hex: string, alpha: number) => {
+      const raw = hex.replace('#', '');
+      const full = raw.length === 3 ? raw.split('').map((part) => part + part).join('') : raw;
+      const value = Number.parseInt(full.slice(0, 6), 16);
+      if (Number.isNaN(value)) return hex;
+      return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
+    };
+
+    const mixHex = (a: string, b: string, t: number) => {
+      const parse = (hex: string) => {
+        const raw = hex.replace('#', '');
+        const value = Number.parseInt(raw.slice(0, 6), 16);
+        return [(value >> 16) & 255, (value >> 8) & 255, value & 255] as const;
+      };
+      const left = parse(a);
+      const right = parse(b);
+      const channel = (index: number) => Math.round(left[index] + (right[index] - left[index]) * t);
+      return `rgb(${channel(0)}, ${channel(1)}, ${channel(2)})`;
+    };
+
+    type PaintCache = {
+      key: string;
+      sky: CanvasGradient;
+      floor: CanvasGradient;
+      sunGrad: CanvasGradient;
+      rim: CanvasGradient;
+      hairline: CanvasGradient;
+      rails: CanvasGradient[];
+      rowColor: string;
+      cols: number;
+    };
+
+    let paintCache: PaintCache | null = null;
+
+    const getPaintCache = (horizon: number, light: boolean): PaintCache => {
+      const hKey = Math.round(horizon);
+      const key = `${width}x${height}:${hKey}:${light ? 'L' : 'D'}`;
+      if (paintCache && paintCache.key === key) return paintCache;
+
+      const sky = ctx.createLinearGradient(0, 0, 0, Math.max(1, horizon));
+      if (light) {
+        sky.addColorStop(0, '#f7f4ee');
+        sky.addColorStop(0.62, '#f6efe9');
+        sky.addColorStop(1, '#f3e4ec');
+      } else {
+        sky.addColorStop(0, '#090616');
+        sky.addColorStop(0.58, '#140a29');
+        sky.addColorStop(1, '#240d40');
+      }
+
+      const floor = ctx.createLinearGradient(0, horizon, 0, height);
+      if (light) {
+        floor.addColorStop(0, '#f0e2ea');
+        floor.addColorStop(1, '#f6eef2');
+      } else {
+        floor.addColorStop(0, '#1a0a32');
+        floor.addColorStop(1, '#0c0618');
+      }
+
+      const sunR = Math.max(28, Math.min(width * 0.086, height * 0.086, 76));
+      const sunCy = horizon - sunR * 0.04;
+      const sunGrad = ctx.createLinearGradient(0, sunCy - sunR, 0, horizon);
+      sunGrad.addColorStop(0, light ? '#e08a58' : '#ff8a4c');
+      sunGrad.addColorStop(1, light ? '#8d3a70' : '#ff2e93');
+
+      const rim = ctx.createLinearGradient(0, horizon - 12, 0, horizon + 12);
+      rim.addColorStop(0, withAlpha(light ? '#9b1468' : '#ff4fb8', 0));
+      rim.addColorStop(0.5, withAlpha(light ? '#9b1468' : '#ff4fb8', light ? 0.16 : 0.28));
+      rim.addColorStop(1, withAlpha(light ? '#0e7490' : '#5ce1ff', 0));
+
+      const hairline = ctx.createLinearGradient(0, 0, width, 0);
+      hairline.addColorStop(0, light ? '#9b1468' : '#ff4fb8');
+      hairline.addColorStop(0.5, light ? '#0e7490' : '#5ce1ff');
+      hairline.addColorStop(1, light ? '#9b1468' : '#ff4fb8');
+
+      const cols = Math.max(12, Math.round(width / 64));
+      const rails: CanvasGradient[] = [];
+      for (let i = 0; i <= cols; i += 1) {
+        const t = i / cols;
+        const edge = Math.abs(t - 0.5) * 2;
+        const color = mixHex(light ? '#0e7490' : '#5ce1ff', light ? '#9b1468' : '#ff4fb8', edge);
+        const rail = ctx.createLinearGradient(0, horizon, 0, height);
+        rail.addColorStop(0, color.replace('rgb', 'rgba').replace(')', ', 0)'));
+        rail.addColorStop(0.16, color.replace('rgb', 'rgba').replace(')', light ? ', 0.62)' : ', 0.45)'));
+        rail.addColorStop(1, color.replace('rgb', 'rgba').replace(')', light ? ', 0.98)' : ', 0.94)'));
+        rails.push(rail);
+      }
+
+      const rowColor = mixHex(light ? '#0e7490' : '#5ce1ff', light ? '#9b1468' : '#c44bff', 0.35);
+
+      paintCache = { key, sky, floor, sunGrad, rim, hairline, rails, rowColor, cols };
+      return paintCache;
+    };
+
+    let backdropCanvas: HTMLCanvasElement | null = null;
+    let backdropKey = '';
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextW = Math.max(1, Math.floor(rect.width * dpr));
+      const nextH = Math.max(1, Math.floor(rect.height * dpr));
+      if (nextW === canvasPixelW && nextH === canvasPixelH && dpr === lastDpr) return;
+      width = rect.width;
+      height = rect.height;
+      canvasPixelW = nextW;
+      canvasPixelH = nextH;
+      lastDpr = dpr;
+      canvas.width = nextW;
+      canvas.height = nextH;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      paintCache = null;
+      backdropKey = '';
+    };
+
+    const drawStaticLandscape = (
+      target: CanvasRenderingContext2D,
+      cached: PaintCache,
+      horizon: number,
+      vanishX: number,
+      light: boolean,
+      alpha: number,
+    ) => {
+      target.fillStyle = cached.sky;
+      target.fillRect(0, 0, width, height);
+
+      target.fillStyle = cached.floor;
+      target.fillRect(0, horizon, width, height - horizon);
+
+      target.save();
+      target.globalAlpha = alpha;
+      const sunR = Math.max(28, Math.min(width * 0.086, height * 0.086, 76));
+      const sunCy = horizon - sunR * 0.04;
+      target.save();
+      target.beginPath();
+      target.rect(0, 0, width, horizon);
+      target.clip();
+      target.beginPath();
+      target.arc(vanishX, sunCy, sunR, 0, Math.PI * 2);
+      target.clip();
+      target.fillStyle = cached.sunGrad;
+      target.fillRect(vanishX - sunR, sunCy - sunR, sunR * 2, sunR * 2);
+      target.fillStyle = light ? '#f3e4ec' : '#240d40';
+      let gap = Math.max(2, sunR * 0.028);
+      let band = Math.max(4, sunR * 0.11);
+      for (let y = sunCy - sunR * 0.62; y < horizon; y += band + gap) {
+        target.fillRect(vanishX - sunR - 1, y, sunR * 2 + 2, gap);
+        gap += sunR * 0.012;
+        band *= 0.96;
+      }
+      target.restore();
+
+      const ridgeH = Math.min(height * 0.145, 108);
+      const inner = Math.min(0.4, 0.5 - (sunR + 18) / Math.max(width, 1));
+      const placeRidge = (points: Array<[number, number]>, from: number, to: number) =>
+        points.map(([nx, peak]) => [from + nx * (to - from), peak] as [number, number]);
+      const drawRidge = (points: Array<[number, number]>, fill: string, stroke: string) => {
+        target.beginPath();
+        target.moveTo(points[0][0] * width, horizon);
+        for (const [nx, peak] of points) target.lineTo(nx * width, horizon - peak * ridgeH);
+        target.lineTo(points[points.length - 1][0] * width, horizon);
+        target.closePath();
+        target.fillStyle = fill;
+        target.fill();
+        target.strokeStyle = stroke;
+        target.lineWidth = 1.25;
+        target.beginPath();
+        target.moveTo(points[0][0] * width, horizon - points[0][1] * ridgeH);
+        for (const [nx, peak] of points) target.lineTo(nx * width, horizon - peak * ridgeH);
+        target.stroke();
+        target.strokeStyle = light ? '#7a3d78' : '#5ce1ff';
+        target.lineWidth = 1;
+        target.globalAlpha = alpha * 0.85;
+        for (let i = 1; i < points.length - 1; i += 2) {
+          const [nx, peak] = points[i];
+          target.beginPath();
+          target.moveTo(nx * width, horizon - peak * ridgeH);
+          target.lineTo(nx * width, horizon);
+          target.stroke();
+        }
+        target.globalAlpha = alpha;
+      };
+      drawRidge(
+        placeRidge(
+          [
+            [0, 0.18],
+            [0.12, 0.52],
+            [0.22, 0.26],
+            [0.34, 0.78],
+            [0.44, 0.38],
+            [0.55, 0.96],
+            [0.66, 0.46],
+            [0.76, 0.7],
+            [0.86, 0.3],
+            [0.94, 0.16],
+            [1, 0],
+          ],
+          0,
+          inner,
+        ),
+        light ? '#e7d3de' : '#0c0618',
+        light ? '#8a3d72' : '#ff4fb8',
+      );
+      drawRidge(
+        placeRidge(
+          [
+            [0, 0],
+            [0.06, 0.16],
+            [0.14, 0.32],
+            [0.24, 0.68],
+            [0.34, 0.44],
+            [0.45, 0.94],
+            [0.56, 0.4],
+            [0.66, 0.76],
+            [0.78, 0.28],
+            [0.88, 0.5],
+            [1, 0.2],
+          ],
+          1 - inner,
+          1,
+        ),
+        light ? '#e3d0dc' : '#0b0616',
+        light ? '#6e3a78' : '#7af0ff',
+      );
+
+      const cols = cached.cols;
+      target.lineWidth = 1;
+      for (let i = 0; i <= cols; i += 1) {
+        const t = i / cols;
+        target.strokeStyle = cached.rails[i];
+        target.beginPath();
+        target.moveTo(t * width, height + 1);
+        target.lineTo(vanishX, horizon);
+        target.stroke();
+      }
+      target.restore();
+
+      target.fillStyle = cached.rim;
+      target.fillRect(0, horizon - 12, width, 24);
+      target.strokeStyle = cached.hairline;
+      target.lineWidth = 1;
+      target.beginPath();
+      target.moveTo(0, Math.round(horizon) + 0.5);
+      target.lineTo(width, Math.round(horizon) + 0.5);
+      target.stroke();
+    };
+
+    const ensureBackdrop = (cached: PaintCache, horizon: number, vanishX: number, light: boolean) => {
+      const vxKey = Math.round(vanishX * 2) / 2;
+      const key = `${canvasPixelW}x${canvasPixelH}:${Math.round(horizon)}:${vxKey}:${light ? 'L' : 'D'}`;
+      if (backdropCanvas && backdropKey === key) return backdropCanvas;
+      if (!backdropCanvas) backdropCanvas = document.createElement('canvas');
+      if (backdropCanvas.width !== canvasPixelW || backdropCanvas.height !== canvasPixelH) {
+        backdropCanvas.width = canvasPixelW;
+        backdropCanvas.height = canvasPixelH;
+      }
+      const bctx = backdropCanvas.getContext('2d');
+      if (!bctx) return null;
+      bctx.setTransform(lastDpr || 1, 0, 0, lastDpr || 1, 0, 0);
+      drawStaticLandscape(bctx, cached, horizon, vanishX, light, 1);
+      backdropKey = key;
+      return backdropCanvas;
     };
 
     let sceneHorizon = 0;
@@ -316,10 +596,10 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     };
 
     const drawWorld = (time: number, dt: number) => {
-      const palette = colors();
+      if (width <= 0 || height <= 0) return;
       const playing = modeRef.current === 'playing';
       const game = gameRef.current;
-      const light = document.documentElement.dataset.theme === 'light';
+      const { light } = palette;
       const blend = flightAmount(time);
       sceneBlend = blend;
       const landscapeHorizon = height * 0.58;
@@ -331,216 +611,91 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         pointerX += ((playing ? game.playerX : pointerX) - pointerX) * 0.04;
       }
 
-      const withAlpha = (hex: string, alpha: number) => {
-        const raw = hex.replace('#', '');
-        const full = raw.length === 3 ? raw.split('').map((part) => part + part).join('') : raw;
-        const value = Number.parseInt(full.slice(0, 6), 16);
-        if (Number.isNaN(value)) return hex;
-        return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
-      };
-      const mixHex = (a: string, b: string, t: number) => {
-        const parse = (hex: string) => {
-          const raw = hex.replace('#', '');
-          const value = Number.parseInt(raw.slice(0, 6), 16);
-          return [(value >> 16) & 255, (value >> 8) & 255, value & 255] as const;
-        };
-        const left = parse(a);
-        const right = parse(b);
-        const channel = (index: number) => Math.round(left[index] + (right[index] - left[index]) * t);
-        return `rgb(${channel(0)}, ${channel(1)}, ${channel(2)})`;
-      };
-
-      const sky = ctx.createLinearGradient(0, 0, 0, Math.max(1, horizon));
-      if (light) {
-        sky.addColorStop(0, '#f7f4ee');
-        sky.addColorStop(0.62, '#f6efe9');
-        sky.addColorStop(1, '#f3e4ec');
-      } else {
-        sky.addColorStop(0, '#090616');
-        sky.addColorStop(0.58, '#140a29');
-        sky.addColorStop(1, '#240d40');
-      }
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, width, height);
-
-      const floor = ctx.createLinearGradient(0, horizon, 0, height);
-      if (light) {
-        floor.addColorStop(0, '#f0e2ea');
-        floor.addColorStop(1, '#f6eef2');
-      } else {
-        floor.addColorStop(0, '#1a0a32');
-        floor.addColorStop(1, '#0c0618');
-      }
-      ctx.fillStyle = floor;
-      ctx.fillRect(0, horizon, width, height - horizon);
-
-      if (!light) {
-        ctx.fillStyle = '#f4ecff';
-        for (const star of stars) {
-          const surge = !reduceMotion && time < surgeUntil ? 4.5 : 1;
-          const drift = reduceMotion ? 0 : (time * 0.00004 * star.z * surge) % 1;
-          const x = ((star.x + drift + pointerX * 0.008) % 1) * width;
-          const y = star.y * horizon * 0.7;
-          ctx.globalAlpha = 0.28 + star.z * 0.55;
-          ctx.fillRect(x, y, star.z > 0.72 ? 1.6 : 1, star.z > 0.72 ? 1.6 : 1);
-        }
-        ctx.globalAlpha = 1;
-      }
-
+      const cached = getPaintCache(horizon, light);
       const vanishX = width * 0.5 + pointerX * (blend > 0.5 ? 0 : 8);
       const roll = playing ? game.roll : pointerX * 0.08;
       const surge = !reduceMotion && time < surgeUntil ? 4.5 : 1;
       const scrollRate = (playing ? 0.00055 * PACE : 0.00016) * surge;
       const scroll = reduceMotion ? 0 : (time * scrollRate) % 1;
 
-      if (blend < 1) {
-        ctx.save();
-        ctx.globalAlpha = 1 - blend;
-        const sunR = Math.max(28, Math.min(width * 0.086, height * 0.086, 76));
-        const sunCy = horizon - sunR * 0.04;
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, 0, width, horizon);
-        ctx.clip();
-        ctx.beginPath();
-        ctx.arc(vanishX, sunCy, sunR, 0, Math.PI * 2);
-        ctx.clip();
-        const sunGrad = ctx.createLinearGradient(0, sunCy - sunR, 0, horizon);
-        sunGrad.addColorStop(0, light ? '#e08a58' : '#ff8a4c');
-        sunGrad.addColorStop(1, light ? '#8d3a70' : '#ff2e93');
-        ctx.fillStyle = sunGrad;
-        ctx.fillRect(vanishX - sunR, sunCy - sunR, sunR * 2, sunR * 2);
-        ctx.fillStyle = light ? '#f3e4ec' : '#240d40';
-        let gap = Math.max(2, sunR * 0.028);
-        let band = Math.max(4, sunR * 0.11);
-        for (let y = sunCy - sunR * 0.62; y < horizon; y += band + gap) {
-          ctx.fillRect(vanishX - sunR - 1, y, sunR * 2 + 2, gap);
-          gap += sunR * 0.012;
-          band *= 0.96;
+      if (blend === 0) {
+        const backdrop = ensureBackdrop(cached, horizon, vanishX, light);
+        if (backdrop) {
+          ctx.drawImage(backdrop, 0, 0, width, height);
+        } else {
+          drawStaticLandscape(ctx, cached, horizon, vanishX, light, 1);
         }
-        ctx.restore();
 
-        const ridgeH = Math.min(height * 0.145, 108);
-        const inner = Math.min(0.4, 0.5 - (sunR + 18) / Math.max(width, 1));
-        const placeRidge = (points: Array<[number, number]>, from: number, to: number) =>
-          points.map(([nx, peak]) => [from + nx * (to - from), peak] as [number, number]);
-        const drawRidge = (points: Array<[number, number]>, fill: string, stroke: string) => {
-          ctx.beginPath();
-          ctx.moveTo(points[0][0] * width, horizon);
-          for (const [nx, peak] of points) ctx.lineTo(nx * width, horizon - peak * ridgeH);
-          ctx.lineTo(points[points.length - 1][0] * width, horizon);
-          ctx.closePath();
-          ctx.fillStyle = fill;
-          ctx.fill();
-          ctx.strokeStyle = stroke;
-          ctx.lineWidth = 1.25;
-          ctx.beginPath();
-          ctx.moveTo(points[0][0] * width, horizon - points[0][1] * ridgeH);
-          for (const [nx, peak] of points) ctx.lineTo(nx * width, horizon - peak * ridgeH);
-          ctx.stroke();
-          ctx.strokeStyle = light ? '#7a3d78' : '#5ce1ff';
-          ctx.lineWidth = 1;
-          ctx.globalAlpha = (1 - blend) * 0.85;
-          for (let i = 1; i < points.length - 1; i += 2) {
-            const [nx, peak] = points[i];
-            ctx.beginPath();
-            ctx.moveTo(nx * width, horizon - peak * ridgeH);
-            ctx.lineTo(nx * width, horizon);
-            ctx.stroke();
+        if (!light) {
+          ctx.fillStyle = '#f4ecff';
+          for (const star of stars) {
+            const drift = reduceMotion ? 0 : (time * 0.00004 * star.z * surge) % 1;
+            const x = ((star.x + drift + pointerX * 0.008) % 1) * width;
+            const y = star.y * horizon * 0.7;
+            ctx.globalAlpha = 0.28 + star.z * 0.55;
+            ctx.fillRect(x, y, star.z > 0.72 ? 1.6 : 1, star.z > 0.72 ? 1.6 : 1);
           }
-          ctx.globalAlpha = 1 - blend;
-        };
-        drawRidge(
-          placeRidge(
-            [
-              [0, 0.18],
-              [0.12, 0.52],
-              [0.22, 0.26],
-              [0.34, 0.78],
-              [0.44, 0.38],
-              [0.55, 0.96],
-              [0.66, 0.46],
-              [0.76, 0.7],
-              [0.86, 0.3],
-              [0.94, 0.16],
-              [1, 0],
-            ],
-            0,
-            inner,
-          ),
-          light ? '#e7d3de' : '#0c0618',
-          light ? '#8a3d72' : '#ff4fb8',
-        );
-        drawRidge(
-          placeRidge(
-            [
-              [0, 0],
-              [0.06, 0.16],
-              [0.14, 0.32],
-              [0.24, 0.68],
-              [0.34, 0.44],
-              [0.45, 0.94],
-              [0.56, 0.4],
-              [0.66, 0.76],
-              [0.78, 0.28],
-              [0.88, 0.5],
-              [1, 0.2],
-            ],
-            1 - inner,
-            1,
-          ),
-          light ? '#e3d0dc' : '#0b0616',
-          light ? '#6e3a78' : '#7af0ff',
-        );
-
-        const cols = Math.max(12, Math.round(width / 64));
-        ctx.lineWidth = 1;
-        for (let i = 0; i <= cols; i += 1) {
-          const t = i / cols;
-          const edge = Math.abs(t - 0.5) * 2;
-          const color = mixHex(light ? '#0e7490' : '#5ce1ff', light ? '#9b1468' : '#ff4fb8', edge);
-          const rail = ctx.createLinearGradient(0, horizon, 0, height);
-          rail.addColorStop(0, color.replace('rgb', 'rgba').replace(')', ', 0)'));
-          rail.addColorStop(0.16, color.replace('rgb', 'rgba').replace(')', light ? ', 0.62)' : ', 0.45)'));
-          rail.addColorStop(1, color.replace('rgb', 'rgba').replace(')', light ? ', 0.98)' : ', 0.94)'));
-          ctx.strokeStyle = rail;
-          ctx.beginPath();
-          ctx.moveTo(t * width, height + 1);
-          ctx.lineTo(vanishX, horizon);
-          ctx.stroke();
+          ctx.globalAlpha = 1;
         }
+
         const rows = 15;
+        ctx.strokeStyle = cached.rowColor;
+        ctx.lineWidth = 1;
         for (let i = 0; i < rows; i += 1) {
           const p = ((i + scroll) % rows) / rows;
           const depth = Math.pow(p, 1.55);
           const y = horizon + (height - horizon) * depth;
-          const edgeColor = mixHex(light ? '#0e7490' : '#5ce1ff', light ? '#9b1468' : '#c44bff', 0.35);
-          ctx.strokeStyle = edgeColor;
+          ctx.globalAlpha = light ? 0.28 + depth * 0.7 : 0.12 + depth * 0.78;
+          ctx.beginPath();
+          ctx.moveTo(0, Math.round(y) + 0.5);
+          ctx.lineTo(width, Math.round(y) + 0.5);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        return;
+      }
+
+      if (blend < 1) {
+        drawStaticLandscape(ctx, cached, horizon, vanishX, light, 1 - blend);
+        const rows = 15;
+        ctx.strokeStyle = cached.rowColor;
+        ctx.lineWidth = 1;
+        for (let i = 0; i < rows; i += 1) {
+          const p = ((i + scroll) % rows) / rows;
+          const depth = Math.pow(p, 1.55);
+          const y = horizon + (height - horizon) * depth;
           ctx.globalAlpha = (1 - blend) * (light ? 0.28 + depth * 0.7 : 0.12 + depth * 0.78);
           ctx.beginPath();
           ctx.moveTo(0, Math.round(y) + 0.5);
           ctx.lineTo(width, Math.round(y) + 0.5);
           ctx.stroke();
         }
-        ctx.restore();
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = cached.sky;
+        ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = cached.floor;
+        ctx.fillRect(0, horizon, width, height - horizon);
+        if (!light) {
+          ctx.fillStyle = '#f4ecff';
+          for (const star of stars) {
+            const drift = reduceMotion ? 0 : (time * 0.00004 * star.z * surge) % 1;
+            const x = ((star.x + drift + pointerX * 0.008) % 1) * width;
+            const y = star.y * horizon * 0.7;
+            ctx.globalAlpha = 0.28 + star.z * 0.55;
+            ctx.fillRect(x, y, star.z > 0.72 ? 1.6 : 1, star.z > 0.72 ? 1.6 : 1);
+          }
+          ctx.globalAlpha = 1;
+        }
+        ctx.fillStyle = cached.rim;
+        ctx.fillRect(0, horizon - 12, width, 24);
+        ctx.strokeStyle = cached.hairline;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, Math.round(horizon) + 0.5);
+        ctx.lineTo(width, Math.round(horizon) + 0.5);
+        ctx.stroke();
       }
-
-      const rim = ctx.createLinearGradient(0, horizon - 12, 0, horizon + 12);
-      rim.addColorStop(0, withAlpha(light ? '#9b1468' : '#ff4fb8', 0));
-      rim.addColorStop(0.5, withAlpha(light ? '#9b1468' : '#ff4fb8', light ? 0.16 : 0.28));
-      rim.addColorStop(1, withAlpha(light ? '#0e7490' : '#5ce1ff', 0));
-      ctx.fillStyle = rim;
-      ctx.fillRect(0, horizon - 12, width, 24);
-      const hairline = ctx.createLinearGradient(0, 0, width, 0);
-      hairline.addColorStop(0, light ? '#9b1468' : '#ff4fb8');
-      hairline.addColorStop(0.5, light ? '#0e7490' : '#5ce1ff');
-      hairline.addColorStop(1, light ? '#9b1468' : '#ff4fb8');
-      ctx.strokeStyle = hairline;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, Math.round(horizon) + 0.5);
-      ctx.lineTo(width, Math.round(horizon) + 0.5);
-      ctx.stroke();
 
       if (blend > 0) {
         ctx.save();
@@ -978,15 +1133,36 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       });
     };
 
+    const shouldAnimate = () => {
+      if (!running) return false;
+      if (modeRef.current === 'playing') return true;
+      if (reduceMotion) return false;
+      return modeRef.current === 'ambient' && !hiddenRef.current;
+    };
+
     const loop = (time: number) => {
+      frame = 0;
       if (!running) return;
       const dt = Math.min(0.033, (time - last) / 1000);
       last = time;
-      resize();
       update(dt);
       drawWorld(time, dt);
-      if (!reduceMotion || modeRef.current === 'playing' || modeRef.current === 'briefing') frame = requestAnimationFrame(loop);
+      if (shouldAnimate()) frame = requestAnimationFrame(loop);
     };
+
+    const syncLoop = () => {
+      if (shouldAnimate()) {
+        if (!frame) {
+          last = performance.now();
+          frame = requestAnimationFrame(loop);
+        }
+      } else if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    };
+
+    syncLoopRef.current = syncLoop;
 
     const fire = () => {
       if (modeRef.current !== 'playing') return;
@@ -1036,12 +1212,12 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       if (event.key === 'ArrowRight' || event.key === 'd' || event.key === 'D') keysRef.current.right = false;
     };
     const steerFromEvent = (clientX: number) => {
-      const rect = canvas.getBoundingClientRect();
+      if (width <= 0) return;
       if (modeRef.current !== 'playing') {
-        pointerX = ((clientX - rect.left) / rect.width - 0.5) * 2;
+        pointerX = (clientX / width - 0.5) * 2;
         return;
       }
-      gameRef.current.targetX = Math.max(-0.85, Math.min(0.85, ((clientX - rect.left) / rect.width - 0.5) * 1.8));
+      gameRef.current.targetX = Math.max(-0.85, Math.min(0.85, (clientX / width - 0.5) * 1.8));
     };
     const onPointerMove = (event: PointerEvent) => {
       pointerY = 0;
@@ -1082,10 +1258,29 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       scrollY = window.scrollY;
     };
 
+    const onResize = () => {
+      resize();
+      if (!frame) drawWorld(performance.now(), 0);
+    };
+
+    const resizeObserver = new ResizeObserver(onResize);
+    resizeObserver.observe(canvas);
+
+    const themeObserver = new MutationObserver(() => {
+      palette = readPalette();
+      paintCache = null;
+      backdropKey = '';
+      if (!frame) drawWorld(performance.now(), 0);
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'data-accent'],
+    });
+
     resize();
     drawWorld(performance.now(), 0);
-    frame = requestAnimationFrame(loop);
-    window.addEventListener('resize', resize);
+    syncLoop();
+    window.addEventListener('resize', onResize);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -1102,6 +1297,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         flightBlendAt.current = performance.now();
         modeRef.current = 'playing';
         setMode('playing');
+        syncLoop();
       },
       win: () => {
         gameRef.current.detonation = 0.85;
@@ -1117,8 +1313,11 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
     return () => {
       running = false;
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', resize);
+      syncLoopRef.current = null;
+      if (frame) cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
+      themeObserver.disconnect();
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('scroll', onScroll);
@@ -1209,6 +1408,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
   const locked = mode === 'playing' && hud.distance <= 2500;
   const stageActive = mode === 'playing' || mode === 'won' || mode === 'lost';
+  const showIdentity = mode === 'ambient' && !identityHidden;
 
   return (
     <div
@@ -1223,12 +1423,15 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         aria-hidden={mode === 'ambient'}
         aria-label={mode === 'playing' ? 'Trench Run flight canvas' : undefined}
       />
-      {mode === 'ambient' && !identityHidden ? (
-        <div className="hero-copy horizon-identity">{children}</div>
-      ) : null}
+      <div
+        className={showIdentity ? 'hero-copy horizon-identity' : 'hero-copy horizon-identity is-hidden'}
+        aria-hidden={!showIdentity}
+      >
+        {children}
+      </div>
 
       {mode === 'briefing' ? (
-        <div className="hud-panel trench-briefing" role="dialog" aria-modal="true" aria-labelledby="briefing-title">
+        <div className="hud-panel is-open trench-briefing" role="dialog" aria-modal="true" aria-labelledby="briefing-title">
           <CraftFrame className="hud-panel-frame">
             <div className="hud-panel-surface">
             <div className="hud-panel-bar">

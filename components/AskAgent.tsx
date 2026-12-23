@@ -1,11 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { answerLocally, starterPrompts, type AgentCard, type AgentPayload, type AgentTrace } from '@src/data/willKnowledge';
-import { CraftFrame } from '@/components/CraftFrame';
 import { playSound } from '@src/lib/soundEngine';
 
 type Phase = 'idle' | 'tracing' | 'streaming' | 'done';
+
+export type AgentMeta = {
+  status: 'READY' | 'THINKING' | 'STREAMING';
+  hasTurns: boolean;
+};
 
 type Turn = {
   id: number;
@@ -92,18 +96,18 @@ function followUps(question: string) {
   return ['How does Will bridge Figma and React?', 'Pitch Will for a Staff role'];
 }
 
-function statusLabel(phase: Phase) {
+function statusLabel(phase: Phase): AgentMeta['status'] {
   if (phase === 'tracing') return 'THINKING';
   if (phase === 'streaming') return 'STREAMING';
   return 'READY';
 }
 
 export function AskAgent({
-  onClose,
-  closeRef,
+  onMetaChange,
+  resetRef,
 }: {
-  onClose: () => void;
-  closeRef: RefObject<HTMLButtonElement | null>;
+  onMetaChange?: (meta: AgentMeta) => void;
+  resetRef?: MutableRefObject<(() => void) | null>;
 }) {
   const [draft, setDraft] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -114,6 +118,11 @@ export function AskAgent({
   const busy = turns.some((turn) => turn.phase === 'tracing' || turn.phase === 'streaming');
   const latest = turns[turns.length - 1];
   const status = statusLabel(latest?.phase ?? 'idle');
+  const hasTurns = turns.length > 0;
+
+  useEffect(() => {
+    onMetaChange?.({ status, hasTurns });
+  }, [status, hasTurns, onMetaChange]);
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 720px)');
@@ -180,30 +189,19 @@ export function AskAgent({
     setTurns([]);
     setDraft('');
     playSound('click');
-    inputRef.current?.focus();
+    inputRef.current?.focus({ preventScroll: true });
   }
+
+  useEffect(() => {
+    if (!resetRef) return;
+    resetRef.current = reset;
+    return () => {
+      resetRef.current = null;
+    };
+  });
 
   return (
     <div className="agent-console">
-      <div className="hud-panel-bar agent-bar">
-        <div className="agent-bar-title">
-          <h2 id="hud-title">Ask Agent</h2>
-          <p className={status === 'READY' ? 'agent-status' : 'agent-status is-busy'} aria-live="polite">
-            {status}
-          </p>
-        </div>
-        <div className="agent-bar-actions">
-          {turns.length > 0 ? (
-            <button className="agent-clear" type="button" onClick={reset}>
-              New
-            </button>
-          ) : null}
-          <button ref={closeRef} className="hud-close" type="button" onClick={onClose}>
-            Horizon
-          </button>
-        </div>
-      </div>
-
       <div className="agent-thread" ref={threadRef}>
         {turns.length === 0 ? (
           <div className="agent-empty">
@@ -312,7 +310,7 @@ export function AskAgent({
 
 function AgentCardView({ card }: { card: AgentCard }) {
   return (
-    <CraftFrame className="gen-card">
+    <div className="gen-card">
       <h3>{card.title}</h3>
       <dl>
         {card.rows.map((row) => {
@@ -325,6 +323,6 @@ function AgentCardView({ card }: { card: AgentCard }) {
           );
         })}
       </dl>
-    </CraftFrame>
+    </div>
   );
 }

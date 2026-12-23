@@ -1,11 +1,11 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { CraftFrame } from '@/components/CraftFrame';
 import { playSound } from '@src/lib/soundEngine';
 
 type AccentChoice = 'cyan' | 'magenta' | 'amber' | 'raw';
 type CheckState = 'pass' | 'warn' | 'fail' | 'idle';
+type ScenarioId = 'healthy' | 'raw' | 'contrast' | 'tap' | 'custom';
 
 type SandboxState = {
   accent: AccentChoice;
@@ -100,6 +100,7 @@ function evaluate(state: SandboxState): Check[] {
 
 export function TriageSandbox() {
   const [state, setState] = useState<SandboxState>(initial);
+  const [activeScenario, setActiveScenario] = useState<ScenarioId>('healthy');
   const [checks, setChecks] = useState<Check[]>(() => evaluate(initial));
   const [running, setRunning] = useState(false);
   const [visible, setVisible] = useState(5);
@@ -131,7 +132,8 @@ export function TriageSandbox() {
     playSound('chime');
   }
 
-  function apply(next: SandboxState) {
+  function apply(next: SandboxState, scenario: ScenarioId) {
+    setActiveScenario(scenario);
     setState(next);
     void runTriage(next);
   }
@@ -143,85 +145,110 @@ export function TriageSandbox() {
       lowContrast: false,
       tapTarget: Math.max(state.tapTarget, 44),
     };
-    apply(next);
+    apply(next, 'custom');
   }
 
   return (
     <div className="triage">
-      <CraftFrame className="triage-panel" >
-      <section aria-labelledby="figma-event-heading">
+      <section className="triage-panel" aria-labelledby="figma-event-heading">
         <h3 id="figma-event-heading">Figma change event</h3>
         <div className="scenario-list">
-          <button type="button" onClick={() => apply({ ...initial })}>
+          <button
+            type="button"
+            className={activeScenario === 'healthy' ? 'is-active' : undefined}
+            aria-pressed={activeScenario === 'healthy'}
+            onClick={() => apply({ ...initial }, 'healthy')}
+          >
             Healthy token update
           </button>
           <button
             type="button"
-            onClick={() => apply({ ...state, accent: 'raw', rawHex: '#ff2e93' })}
+            className={activeScenario === 'raw' ? 'is-active' : undefined}
+            aria-pressed={activeScenario === 'raw'}
+            onClick={() => apply({ ...state, accent: 'raw', rawHex: '#ff2e93' }, 'raw')}
           >
             Raw hex #ff2e93 bypasses token boundary
           </button>
           <button
             type="button"
-            onClick={() => apply({ ...state, accent: 'magenta', lowContrast: true })}
+            className={activeScenario === 'contrast' ? 'is-active' : undefined}
+            aria-pressed={activeScenario === 'contrast'}
+            onClick={() => apply({ ...state, accent: 'magenta', lowContrast: true }, 'contrast')}
           >
             Low-contrast magenta on surface
           </button>
           <button
             type="button"
-            onClick={() => apply({ ...state, density: 'compact', tapTarget: 36 })}
+            className={activeScenario === 'tap' ? 'is-active' : undefined}
+            aria-pressed={activeScenario === 'tap'}
+            onClick={() => apply({ ...state, density: 'compact', tapTarget: 36 }, 'tap')}
           >
             Compact kiosk tap target &lt; 44px
           </button>
         </div>
 
-        <label>
-          Accent token
-          <select
-            value={state.accent}
-            onChange={(event) => setState({ ...state, accent: event.target.value as AccentChoice, lowContrast: false })}
-          >
-            <option value="cyan">accent.cyan</option>
-            <option value="magenta">accent.magenta</option>
-            <option value="amber">accent.amber</option>
-            <option value="raw">raw hex</option>
-          </select>
-        </label>
-        <label>
-          Corner radius
-          <input
-            type="range"
-            min={0}
-            max={20}
-            value={state.radius}
-            onChange={(event) => setState({ ...state, radius: Number(event.target.value) })}
-          />
-        </label>
-        <label>
-          Spacing density
-          <select
-            value={state.density}
-            onChange={(event) => setState({ ...state, density: event.target.value as SandboxState['density'] })}
-          >
-            <option value="comfortable">comfortable</option>
-            <option value="compact">compact</option>
-          </select>
-        </label>
+        <div className="triage-controls">
+          <label>
+            <span className="triage-field-label">Accent token</span>
+            <select
+              value={state.accent}
+              onChange={(event) => {
+                setActiveScenario('custom');
+                setState({ ...state, accent: event.target.value as AccentChoice, lowContrast: false });
+              }}
+            >
+              <option value="cyan">accent.cyan</option>
+              <option value="magenta">accent.magenta</option>
+              <option value="amber">accent.amber</option>
+              <option value="raw">raw hex</option>
+            </select>
+          </label>
+          <label>
+            <span className="triage-field-label">
+              Corner radius <span className="mono">{state.radius}px</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={20}
+              value={state.radius}
+              onChange={(event) => {
+                setActiveScenario('custom');
+                setState({ ...state, radius: Number(event.target.value) });
+              }}
+            />
+          </label>
+          <label>
+            <span className="triage-field-label">Spacing density</span>
+            <select
+              value={state.density}
+              onChange={(event) => {
+                setActiveScenario('custom');
+                setState({ ...state, density: event.target.value as SandboxState['density'] });
+              }}
+            >
+              <option value="comfortable">comfortable</option>
+              <option value="compact">compact</option>
+            </select>
+          </label>
+        </div>
         <button className="btn" type="button" onClick={() => void runTriage()}>
           Run triage
         </button>
       </section>
-      </CraftFrame>
 
-      <CraftFrame className="triage-panel">
-      <section aria-labelledby="agent-triage-heading">
-        <h3 id="agent-triage-heading">Agent triage</h3>
-        <p className="mono">figma-change-triage</p>
+      <section className="triage-panel" aria-labelledby="agent-triage-heading">
+        <div className="triage-panel-head">
+          <h3 id="agent-triage-heading">Agent triage</h3>
+          <p className="mono triage-skill-tag">figma-change-triage</p>
+        </div>
         <ul className="check-list">
           {checks.slice(0, visible).map((check) => (
             <li key={check.id} data-state={check.state}>
-              <strong>{check.label}</strong>
-              <span>{check.state}</span>
+              <div className="check-head">
+                <strong>{check.label}</strong>
+                <span>{check.state}</span>
+              </div>
               <p>{check.detail}</p>
             </li>
           ))}
@@ -233,10 +260,8 @@ export function TriageSandbox() {
           </button>
         ) : null}
       </section>
-      </CraftFrame>
 
-      <CraftFrame className="triage-panel">
-      <section aria-labelledby="preview-heading">
+      <section className="triage-panel" aria-labelledby="preview-heading">
         <h3 id="preview-heading">Live preview</h3>
         <div className="preview-pair">
           <div
@@ -271,10 +296,10 @@ export function TriageSandbox() {
           <tbody>
             {tokenDiff.map((row) => (
               <tr key={row.token}>
-                <td>
+                <td data-label="Token">
                   <code>{row.token}</code>
                 </td>
-                <td>
+                <td data-label="Value">
                   <code>{row.value}</code>
                 </td>
               </tr>
@@ -282,7 +307,6 @@ export function TriageSandbox() {
           </tbody>
         </table>
       </section>
-      </CraftFrame>
     </div>
   );
 }

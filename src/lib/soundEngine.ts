@@ -31,6 +31,7 @@ const SAMPLE_URLS = {
 type SampleName = keyof typeof SAMPLE_URLS;
 
 const buffers: Partial<Record<SampleName, AudioBuffer>> = {};
+const reversedBuffers: Partial<Record<SampleName, AudioBuffer>> = {};
 let preloadStarted = false;
 
 let context: AudioContext | null = null;
@@ -98,6 +99,16 @@ export function unlockAudio() {
   void preloadSamples();
 }
 
+function buildReversed(ctx: AudioContext, buffer: AudioBuffer) {
+  const reversed = ctx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
+  for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+    const input = buffer.getChannelData(channel);
+    const output = reversed.getChannelData(channel);
+    for (let i = 0; i < input.length; i += 1) output[i] = input[input.length - 1 - i];
+  }
+  return reversed;
+}
+
 async function preloadSamples() {
   const ctx = getContext();
   if (!ctx || preloadStarted) return;
@@ -108,7 +119,11 @@ async function preloadSamples() {
         const response = await fetch(SAMPLE_URLS[name]);
         if (!response.ok) return;
         const data = await response.arrayBuffer();
-        buffers[name] = await ctx.decodeAudioData(data.slice(0));
+        const decoded = await ctx.decodeAudioData(data.slice(0));
+        buffers[name] = decoded;
+        if (name === 'deploy') {
+          reversedBuffers[name] = buildReversed(ctx, decoded);
+        }
       } catch {
         preloadStarted = false;
       }
@@ -124,11 +139,10 @@ function playSample(name: SampleName, reverse = false) {
     const gain = ctx.createGain();
     gain.gain.value = 0.6;
     if (reverse) {
-      const reversed = ctx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
-      for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
-        const input = buffer.getChannelData(channel);
-        const output = reversed.getChannelData(channel);
-        for (let i = 0; i < input.length; i += 1) output[i] = input[input.length - 1 - i];
+      let reversed = reversedBuffers[name];
+      if (!reversed) {
+        reversed = buildReversed(ctx, buffer);
+        reversedBuffers[name] = reversed;
       }
       source.buffer = reversed;
     } else {

@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { AskAgent } from '@/components/AskAgent';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AskAgent, type AgentMeta } from '@/components/AskAgent';
 import { CraftFrame } from '@/components/CraftFrame';
 import { TrenchRun } from '@/components/TrenchRun';
 import { TriageSandbox } from '@/components/TriageSandbox';
@@ -58,90 +58,103 @@ function ModuleIcon({ id }: { id: Panel | 'trench' }) {
 
 export function CockpitHome() {
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [leaving, setLeaving] = useState(false);
+  const [lastPanel, setLastPanel] = useState<Panel>('work');
   const [trenchBriefing, setTrenchBriefing] = useState(false);
+  const [agentMeta, setAgentMeta] = useState<AgentMeta>({ status: 'READY', hasTurns: false });
   const closeRef = useRef<HTMLButtonElement>(null);
   const lastTrigger = useRef<HTMLButtonElement | null>(null);
-  const leaveTimer = useRef<number | null>(null);
+  const resetAgentRef = useRef<(() => void) | null>(null);
+  const panelRef = useRef<Panel | null>(null);
+  const trenchRef = useRef(false);
+  const keyboardNavRef = useRef(false);
 
-  const retractMs = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180);
+  panelRef.current = panel;
+  trenchRef.current = trenchBriefing;
 
-  const clearLeave = () => {
-    if (leaveTimer.current) window.clearTimeout(leaveTimer.current);
-    leaveTimer.current = null;
-    setLeaving(false);
-  };
+  useEffect(() => {
+    const onKey = () => {
+      keyboardNavRef.current = true;
+    };
+    const onPointer = () => {
+      keyboardNavRef.current = false;
+    };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', onPointer, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('pointerdown', onPointer, true);
+    };
+  }, []);
 
-  const afterRetract = (hasOutgoing: boolean, next: () => void) => {
-    clearLeave();
-    const wait = hasOutgoing ? retractMs() : 0;
-    if (!wait) {
-      next();
-      return;
-    }
-    setLeaving(true);
-    playSound('retract');
-    leaveTimer.current = window.setTimeout(() => {
-      setLeaving(false);
-      next();
-    }, wait);
-  };
+  const handleAgentMeta = useCallback((meta: AgentMeta) => {
+    setAgentMeta((prev) =>
+      prev.status === meta.status && prev.hasTurns === meta.hasTurns ? prev : meta,
+    );
+  }, []);
 
-  const showPanel = (next: Panel) => {
-    setPanel(next);
-    playSound('deploy');
-    playSound('typing');
-    const hash = next === 'lab' ? '#triage' : `#${next}`;
-    if (window.location.hash !== hash) history.replaceState(null, '', hash);
-  };
-
-  const openPanel = (next: Panel, trigger?: HTMLButtonElement | null) => {
+  const openPanel = useCallback((next: Panel, trigger?: HTMLButtonElement | null, viaKeyboard = false) => {
     unlockAudio();
     playSound('click');
     if (trigger) lastTrigger.current = trigger;
-    if (trenchBriefing) {
+    if (trenchRef.current) {
       window.dispatchEvent(new Event('lws-close-trench'));
       setTrenchBriefing(false);
     }
-    if (panel === next && !leaving) return;
-    clearLeave();
-    showPanel(next);
-  };
+    const current = panelRef.current;
+    if (current === next) return;
+    if (current === null) {
+      playSound('deploy');
+      playSound('typing');
+    }
+    setLastPanel(next);
+    setPanel(next);
+    const hash = next === 'lab' ? '#triage' : `#${next}`;
+    if (window.location.hash !== hash) history.replaceState(null, '', hash);
+    if (viaKeyboard) {
+      requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: true }));
+    }
+  }, []);
 
-  const finishClose = () => {
-    setPanel(null);
-    setLeaving(false);
-    if (window.location.hash) history.replaceState(null, '', window.location.pathname);
-    lastTrigger.current?.focus();
-  };
-
-  const closePanel = () => {
+  const closePanel = useCallback((viaKeyboard = false) => {
+    if (!panelRef.current) return;
     playSound('click');
-    if (!panel || leaving) return;
-    afterRetract(true, finishClose);
-  };
+    playSound('retract');
+    setPanel(null);
+    if (window.location.hash) history.replaceState(null, '', window.location.pathname);
+    if (viaKeyboard) {
+      lastTrigger.current?.focus({ preventScroll: true });
+    } else if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }, []);
 
-  const launchTrench = () => {
+  const launchTrench = useCallback(() => {
     unlockAudio();
     playSound('click');
-    if (trenchBriefing) {
+    if (trenchRef.current) {
       window.dispatchEvent(new Event('lws-close-trench'));
       setTrenchBriefing(false);
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       return;
     }
-    clearLeave();
     setPanel(null);
     if (window.location.hash) history.replaceState(null, '', window.location.pathname);
     playSound('deploy');
     window.dispatchEvent(new Event('lws-launch-trench'));
-  };
+  }, []);
 
   useEffect(() => {
-    const syncHash = () => setPanel(panelFromHash(window.location.hash));
+    const syncHash = () => {
+      const next = panelFromHash(window.location.hash);
+      if (next) setLastPanel(next);
+      setPanel(next);
+    };
     syncHash();
     window.addEventListener('hashchange', syncHash);
-    const openWork = () => setPanel('work');
+    const openWork = () => {
+      setLastPanel('work');
+      setPanel('work');
+    };
     const onBriefing = () => {
       setTrenchBriefing(true);
       setPanel(null);
@@ -163,37 +176,38 @@ export function CockpitHome() {
 
   useEffect(() => {
     if (!panel) return;
-    closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        closePanel();
+        closePanel(true);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [panel]);
+  }, [panel, closePanel]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      if (document.body.classList.contains('trench-locked') || trenchBriefing) return;
-      if (event.key === '1') openPanel('work');
-      if (event.key === '2') openPanel('agent');
-      if (event.key === '3') openPanel('lab');
+      if (document.body.classList.contains('trench-locked') || trenchRef.current) return;
+      if (event.key === '1') openPanel('work', null, true);
+      if (event.key === '2') openPanel('agent', null, true);
+      if (event.key === '3') openPanel('lab', null, true);
       if (event.key === '4') launchTrench();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [trenchBriefing]);
+  }, [openPanel, launchTrench]);
 
-  const title = panel === 'work' ? 'Selected work' : panel === 'agent' ? 'Ask Agent' : 'Figma Lab';
+  const isOpen = panel !== null;
+  const displayPanel = panel ?? lastPanel;
+  const title = displayPanel === 'work' ? 'Selected work' : displayPanel === 'agent' ? 'Ask Agent' : 'Figma Lab';
 
   return (
     <div className="cockpit-home">
       <section className="hero" aria-labelledby="hero-name">
-        <TrenchRun identityHidden={panel !== null || trenchBriefing}>
+        <TrenchRun identityHidden={isOpen || trenchBriefing}>
           <p className="horizon-kicker">DESIGN SYSTEMS · FRONTEND PLATFORM · APPLIED AI</p>
           <h1 id="hero-name">Will Smith</h1>
           <p className="horizon-line">
@@ -202,106 +216,156 @@ export function CockpitHome() {
         </TrenchRun>
       </section>
 
-      {panel ? (
-        <div className={leaving ? 'hud-panel is-leaving' : 'hud-panel'} role="dialog" aria-modal="true" aria-labelledby="hud-title">
-          <CraftFrame className="hud-panel-frame">
-            <div className={panel === 'agent' ? 'hud-panel-surface is-agent' : 'hud-panel-surface'}>
-            {panel === 'agent' ? null : (
+      <div
+        className={isOpen ? 'hud-panel is-open' : 'hud-panel'}
+        role="dialog"
+        aria-modal={isOpen ? 'true' : undefined}
+        aria-labelledby="hud-title"
+        aria-hidden={!isOpen}
+        inert={!isOpen || undefined}
+      >
+        <CraftFrame className="hud-panel-frame">
+          <div className="hud-panel-surface" data-panel={displayPanel}>
             <div className="hud-panel-bar">
-              <h2 id="hud-title">{title}</h2>
-              <button ref={closeRef} className="hud-close" type="button" onClick={closePanel}>
-                Horizon
-              </button>
+              <div className="hud-panel-bar-title">
+                <h2 id="hud-title">{title}</h2>
+                {displayPanel === 'agent' ? (
+                  <p className={agentMeta.status === 'READY' ? 'agent-status' : 'agent-status is-busy'} aria-live="polite">
+                    {agentMeta.status}
+                  </p>
+                ) : null}
+              </div>
+              <div className="hud-panel-bar-actions">
+                {displayPanel === 'agent' && agentMeta.hasTurns ? (
+                  <button
+                    className="agent-clear"
+                    type="button"
+                    onClick={() => resetAgentRef.current?.()}
+                  >
+                    New
+                  </button>
+                ) : null}
+                <button
+                  ref={closeRef}
+                  className="hud-close"
+                  type="button"
+                  onClick={(event) => closePanel(keyboardNavRef.current && event.detail === 0)}
+                >
+                  Horizon
+                </button>
+              </div>
             </div>
-            )}
-            <div className={panel === 'agent' ? 'hud-panel-body is-agent' : 'hud-panel-body'} key={panel}>
-              {panel === 'work' ? (
-                <div className="hud-work">
+
+            <div className="hud-panel-stack">
+              <div
+                className={displayPanel === 'work' ? 'hud-pane hud-pane-scroll is-active' : 'hud-pane hud-pane-scroll'}
+                aria-hidden={displayPanel !== 'work'}
+                inert={displayPanel !== 'work' || undefined}
+              >
+                <div className="hud-pane-inner hud-work">
                   <p className="hud-lead">Design systems, design-to-code tooling, and product architecture.</p>
                   <div className="work-list">
                     {caseStudies.map((study) => (
-                      <CraftFrame key={study.slug} className="work-card">
+                      <article key={study.slug} className="work-card">
                         <a className="work-item" href={`/work/${study.slug}/`}>
-                          <p className="work-card-meta">{study.role}</p>
-                          <h3>{study.title}</h3>
-                          <p>{study.summary}</p>
-                          <ul className="work-card-tags">
-                            {study.stack.map((item) => (
-                              <li key={item}>{item}</li>
-                            ))}
-                          </ul>
-                          <span className="work-open">Open case study</span>
+                          <div className="work-item-head">
+                            <p className="work-card-meta">{study.role}</p>
+                            <h3>{study.title}</h3>
+                          </div>
+                          <p className="work-item-summary">{study.summary}</p>
+                          <div className="work-card-footer">
+                            <ul className="work-card-tags">
+                              {study.stack.map((item) => (
+                                <li key={item}>{item}</li>
+                              ))}
+                            </ul>
+                            <span className="work-open">Open case study →</span>
+                          </div>
                         </a>
-                      </CraftFrame>
+                      </article>
                     ))}
                   </div>
                   <div className="hud-experience">
                     <h3>Experience</h3>
-                    {experience.map((item) => (
-                      <article key={item.org} className="hud-role">
-                        <p className="mono">{item.period}</p>
-                        <div>
-                          <h4>{item.org}</h4>
-                          <p className="mono">{item.role}</p>
-                          <p>{item.body}</p>
-                        </div>
-                      </article>
-                    ))}
-                    <p>{earlierCareer}</p>
+                    <div className="hud-roles">
+                      {experience.map((item) => (
+                        <article key={item.org} className="hud-role">
+                          <p className="mono hud-role-period">{item.period}</p>
+                          <div className="hud-role-detail">
+                            <h4>{item.org}</h4>
+                            <p className="mono hud-role-title">{item.role}</p>
+                            <p className="hud-role-body">{item.body}</p>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                    <p className="hud-earlier">{earlierCareer}</p>
                   </div>
                 </div>
-              ) : null}
-              {panel === 'agent' ? <AskAgent onClose={closePanel} closeRef={closeRef} /> : null}
-              {panel === 'lab' ? (
-                <>
+              </div>
+
+              <div
+                className={displayPanel === 'agent' ? 'hud-pane hud-pane-agent is-active' : 'hud-pane hud-pane-agent'}
+                aria-hidden={displayPanel !== 'agent'}
+                inert={displayPanel !== 'agent' || undefined}
+              >
+                <AskAgent onMetaChange={handleAgentMeta} resetRef={resetAgentRef} />
+              </div>
+
+              <div
+                className={displayPanel === 'lab' ? 'hud-pane hud-pane-scroll is-active' : 'hud-pane hud-pane-scroll'}
+                aria-hidden={displayPanel !== 'lab'}
+                inert={displayPanel !== 'lab' || undefined}
+              >
+                <div className="hud-pane-inner hud-lab">
                   <p className="hud-lead">
                     Change a token, watch figma-change-triage check Code Connect, lint, contrast, and cross-platform parity, then auto-fix with a semantic token.
                   </p>
                   <TriageSandbox />
-                </>
-              ) : null}
+                </div>
+              </div>
             </div>
-            </div>
-          </CraftFrame>
-        </div>
-      ) : null}
+          </div>
+        </CraftFrame>
+      </div>
 
       <CraftFrame className="cockpit-dock">
         <nav aria-label="Cockpit command deck">
-        <div className="cockpit-dock-keys">
-          {modules.map((module) => {
-            const active = trenchBriefing ? module.id === 'trench' : module.id !== 'trench' && panel === module.id;
-            return (
-              <button
-                key={module.id}
-                type="button"
-                className={active ? 'dock-key is-active' : 'dock-key'}
-                aria-pressed={active}
-                aria-keyshortcuts={module.shortcut}
-                onMouseEnter={() => playSound('hover')}
-                onPointerDown={(event) => event.currentTarget.classList.add('is-pressed')}
-                onPointerUp={(event) => event.currentTarget.classList.remove('is-pressed')}
-                onPointerLeave={(event) => event.currentTarget.classList.remove('is-pressed')}
-                onPointerCancel={(event) => event.currentTarget.classList.remove('is-pressed')}
-                onClick={(event) => {
-                  if (module.id === 'trench') {
-                    launchTrench();
-                    return;
-                  }
-                  if (panel === module.id) {
-                    closePanel();
-                    return;
-                  }
-                  openPanel(module.id, event.currentTarget);
-                }}
-              >
-                <span className="dock-light" aria-hidden="true" />
-                <ModuleIcon id={module.id} />
-                <span className="dock-label">{module.label}</span>
-              </button>
-            );
-          })}
-        </div>
+          <div className="cockpit-dock-keys">
+            {modules.map((module) => {
+              const active = trenchBriefing ? module.id === 'trench' : module.id !== 'trench' && panel === module.id;
+              return (
+                <button
+                  key={module.id}
+                  type="button"
+                  className={active ? 'dock-key is-active' : 'dock-key'}
+                  aria-pressed={active}
+                  aria-keyshortcuts={module.shortcut}
+                  onMouseEnter={() => playSound('hover')}
+                  onPointerDown={(event) => event.currentTarget.classList.add('is-pressed')}
+                  onPointerUp={(event) => event.currentTarget.classList.remove('is-pressed')}
+                  onPointerLeave={(event) => event.currentTarget.classList.remove('is-pressed')}
+                  onPointerCancel={(event) => event.currentTarget.classList.remove('is-pressed')}
+                  onClick={(event) => {
+                    const viaKeyboard = keyboardNavRef.current && event.detail === 0;
+                    if (module.id === 'trench') {
+                      launchTrench();
+                      return;
+                    }
+                    if (panel === module.id) {
+                      closePanel(viaKeyboard);
+                      return;
+                    }
+                    openPanel(module.id, event.currentTarget, viaKeyboard);
+                  }}
+                >
+                  <span className="dock-light" aria-hidden="true" />
+                  <ModuleIcon id={module.id} />
+                  <span className="dock-label">{module.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </nav>
       </CraftFrame>
     </div>
