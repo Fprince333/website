@@ -274,7 +274,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         cyan: styles.getPropertyValue('--accent-cyan').trim() || '#5ce1ff',
         magenta: styles.getPropertyValue('--accent-magenta').trim() || '#ff7ad9',
         amber: styles.getPropertyValue('--accent-amber').trim() || '#ffc56b',
-        grid: document.documentElement.dataset.theme === 'light' ? '#0a4f5c' : (styles.getPropertyValue('--accent-cyan').trim() || '#5ce1ff'),
+        grid: document.documentElement.dataset.theme === 'light' ? '#1d4f5c' : '#7ee7ff',
       };
     };
 
@@ -334,36 +334,17 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         if (Number.isNaN(value)) return hex;
         return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
       };
-      const haze = ctx.createLinearGradient(0, 0, 0, height);
-      const horizonStop = Math.min(0.92, Math.max(0.08, horizon / height));
-      haze.addColorStop(0, withAlpha(palette.cyan, 0));
-      haze.addColorStop(Math.max(0, horizonStop - 0.34), withAlpha(palette.cyan, 0));
-      haze.addColorStop(Math.max(0, horizonStop - 0.16), withAlpha(palette.cyan, light ? 0.06 : 0.1));
-      haze.addColorStop(horizonStop, withAlpha(palette.magenta, light ? 0.14 : 0.22));
-      haze.addColorStop(Math.min(1, horizonStop + 0.18), withAlpha(palette.cyan, light ? 0.05 : 0.08));
-      haze.addColorStop(Math.min(1, horizonStop + 0.38), withAlpha(palette.magenta, 0));
-      haze.addColorStop(1, withAlpha(palette.magenta, 0));
-      ctx.fillStyle = haze;
-      ctx.fillRect(0, 0, width, height);
-      const bloom = ctx.createRadialGradient(width * 0.5, horizon, 0, width * 0.5, horizon, Math.max(width, height) * 0.72);
-      bloom.addColorStop(0, withAlpha(palette.cyan, light ? 0.26 : 0.4));
-      bloom.addColorStop(0.25, withAlpha(palette.cyan, light ? 0.14 : 0.22));
-      bloom.addColorStop(0.55, withAlpha(palette.magenta, light ? 0.08 : 0.12));
-      bloom.addColorStop(0.85, withAlpha(palette.magenta, light ? 0.02 : 0.03));
-      bloom.addColorStop(1, withAlpha(palette.magenta, 0));
-      ctx.fillStyle = bloom;
-      ctx.fillRect(0, 0, width, height);
-      const line = ctx.createLinearGradient(0, 0, width, 0);
-      line.addColorStop(0, withAlpha(palette.cyan, 0));
-      line.addColorStop(0.18, withAlpha(palette.cyan, light ? 0.7 : 0.9));
-      line.addColorStop(0.5, withAlpha(palette.cyan, light ? 0.85 : 1));
-      line.addColorStop(0.82, withAlpha(palette.magenta, light ? 0.7 : 0.9));
-      line.addColorStop(1, withAlpha(palette.magenta, 0));
-      ctx.strokeStyle = line;
-      ctx.lineWidth = 1.25;
+      const rim = ctx.createLinearGradient(0, horizon - 28, 0, horizon + 28);
+      rim.addColorStop(0, withAlpha(light ? '#1d4f5c' : palette.cyan, 0));
+      rim.addColorStop(0.5, withAlpha(light ? '#1d4f5c' : palette.cyan, light ? 0.08 : 0.12));
+      rim.addColorStop(1, withAlpha(light ? '#1d4f5c' : palette.magenta, 0));
+      ctx.fillStyle = rim;
+      ctx.fillRect(0, horizon - 28, width, 56);
+      ctx.strokeStyle = light ? '#1d4f5c' : palette.cyan;
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(0, horizon + 0.5);
-      ctx.lineTo(width, horizon + 0.5);
+      ctx.moveTo(0, Math.round(horizon) + 0.5);
+      ctx.lineTo(width, Math.round(horizon) + 0.5);
       ctx.stroke();
 
       const surge = !reduceMotion && time < surgeUntil ? 4.5 : 1;
@@ -380,8 +361,8 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       const farTopY = horizon - (horizon - Math.min(topLeft.y, topRight.y)) * 0.08;
       ctx.strokeStyle = palette.grid;
       ctx.lineWidth = 1;
-      const gridBase = document.documentElement.dataset.theme === 'light' ? 0.42 : 0.28;
-      ctx.globalAlpha = gridBase + 0.35;
+      const gridBase = document.documentElement.dataset.theme === 'light' ? 0.55 : 0.42;
+      ctx.globalAlpha = 0.92;
       ctx.beginPath();
       ctx.moveTo(nearLeft.x, nearLeft.y);
       ctx.lineTo(vanishX, horizon);
@@ -408,7 +389,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         const left = project(-wall, z, roll);
         const right = project(wall, z, roll);
         const rise = wallTop * (height - horizon) * (left.scale / nearLeft.scale);
-        ctx.globalAlpha = gridBase + (1 - z) * 0.4;
+        ctx.globalAlpha = 0.28 + (1 - z) * 0.62;
         ctx.beginPath();
         ctx.moveTo(left.x, left.y);
         ctx.lineTo(right.x, right.y);
@@ -568,7 +549,8 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
       const ship = project(game.playerX, 0.12, roll);
       ctx.save();
-      ctx.translate(ship.x, Math.min(height - 36, ship.y));
+      const shipFloor = width < 720 ? height - 132 : height - 36;
+      ctx.translate(ship.x, Math.min(shipFloor, ship.y));
       ctx.rotate(game.roll * 0.35);
       ctx.strokeStyle = game.invuln > 0 && Math.floor(time / 80) % 2 === 0 ? palette.magenta : palette.cyan;
       ctx.lineWidth = 2;
@@ -583,7 +565,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
       if (game.muzzle > 0) {
         const shipFlash = project(game.playerX, 0.12, roll);
-        const shipY = Math.min(height - 36, shipFlash.y);
+        const shipY = Math.min(width < 720 ? height - 132 : height - 36, shipFlash.y);
         ctx.save();
         ctx.globalAlpha = Math.min(1, game.muzzle * 8);
         ctx.fillStyle = '#fff7fb';

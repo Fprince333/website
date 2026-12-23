@@ -40,7 +40,7 @@
 
 :root,
 :root[data-theme="dark"] {
-  --surface-canvas: #0b0a14;
+  --surface-canvas: #06070d;
   --surface-raised: #131122;
   --surface-overlay: #1b1830;
   --surface-inset: #090812;
@@ -57,7 +57,7 @@
 }
 
 :root[data-theme="light"] {
-  --surface-canvas: #f6f1e6;
+  --surface-canvas: #f6f4ef;
   --surface-raised: #fffdf8;
   --surface-overlay: #efe6d4;
   --surface-inset: #e6dcc8;
@@ -552,7 +552,7 @@ body.trench-locked {
   }
 
   .trench-hint {
-    bottom: calc(9.6rem + env(safe-area-inset-bottom));
+    bottom: calc(11.6rem + env(safe-area-inset-bottom));
     padding-inline: 0.4rem;
   }
 
@@ -971,7 +971,6 @@ body.trench-locked {
   gap: 1px;
   overflow: hidden;
   background: color-mix(in srgb, var(--border) 80%, transparent);
-  backdrop-filter: blur(14px);
   clip-path: polygon(9.5px 0, calc(100% - 9.5px) 0, 100% 9.5px, 100% calc(100% - 9.5px), calc(100% - 9.5px) 100%, 9.5px 100%, 0 calc(100% - 9.5px), 0 9.5px);
 }
 
@@ -1001,10 +1000,7 @@ body.trench-locked {
 .dock-key.is-pressed {
   border-color: var(--accent-cyan);
   background: color-mix(in srgb, var(--accent-cyan) 32%, transparent);
-  box-shadow:
-    inset 0 0 0 1px var(--accent-cyan),
-    0 0 14px color-mix(in srgb, var(--accent-cyan) 55%, transparent),
-    0 0 18px color-mix(in srgb, var(--accent-magenta) 28%, transparent);
+  box-shadow: inset 0 0 0 1px var(--accent-cyan);
   transform: translateY(1px);
 }
 
@@ -1044,7 +1040,7 @@ body.trench-locked {
 
 .dock-key.is-active .dock-light {
   background: var(--accent-cyan);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent-cyan) 70%, transparent);
+  box-shadow: none;
 }
 
 .hud-panel {
@@ -1071,8 +1067,7 @@ body.trench-locked {
   display: grid;
   grid-template-rows: auto 1fr;
   overflow: hidden;
-  background: color-mix(in srgb, var(--surface-raised) 94%, transparent);
-  backdrop-filter: blur(16px);
+  background: var(--surface-raised);
   clip-path: polygon(9.5px 0, calc(100% - 9.5px) 0, 100% 9.5px, 100% calc(100% - 9.5px), calc(100% - 9.5px) 100%, 9.5px 100%, 0 calc(100% - 9.5px), 0 9.5px);
 }
 
@@ -1106,7 +1101,7 @@ body.trench-locked {
   border-color: var(--accent-cyan);
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--accent-cyan) 70%, transparent),
-    0 0 12px color-mix(in srgb, var(--accent-cyan) 40%, transparent);
+    inset 0 0 0 1px color-mix(in srgb, var(--accent-cyan) 70%, transparent);
 }
 
 .case-study {
