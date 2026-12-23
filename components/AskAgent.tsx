@@ -1,10 +1,41 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { answerLocally, starterPrompts, type AgentPayload } from '@src/data/willKnowledge';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { answerLocally, starterPrompts, type AgentCard, type AgentPayload, type AgentTrace } from '@src/data/willKnowledge';
 import { playSound } from '@src/lib/soundEngine';
 
 type Phase = 'idle' | 'tracing' | 'streaming' | 'done';
+
+type Turn = {
+  id: number;
+  question: string;
+  phase: Phase;
+  payload: AgentPayload | null;
+  streamed: string;
+  traceOpen: boolean;
+};
+
+const starters = [
+  { label: 'Figma to React', question: starterPrompts[0] },
+  { label: 'Staff role fit', question: starterPrompts[1] },
+  { label: 'Caregiver architecture', question: starterPrompts[2] },
+  { label: 'Agents in production', question: starterPrompts[3] },
+] as const;
+
+const sourceNames: Record<string, string> = {
+  ds: 'Higi DS',
+  figma: 'Figma Triage',
+  career: 'Experience',
+  caregiver: 'Caregiver',
+};
+
+const caseHrefs: Record<string, string> = {
+  '/work/higi-design-system/': '/work/higi-design-system/',
+  '/work/figma-code-connect-agents/': '/work/figma-code-connect-agents/',
+  '/work/figma-drift-to-code-connect/': '/work/figma-code-connect-agents/',
+  '/work/higi-caregiver/': '/work/higi-caregiver/',
+  '/work/higi-caregiver-foundation/': '/work/higi-caregiver/',
+};
 
 async function ask(question: string): Promise<AgentPayload> {
   try {
@@ -28,154 +59,271 @@ async function ask(question: string): Promise<AgentPayload> {
   }
 }
 
-export function AskAgent() {
-  const [question, setQuestion] = useState('');
-  const [phase, setPhase] = useState<Phase>('idle');
-  const [payload, setPayload] = useState<AgentPayload | null>(null);
-  const [visibleTraces, setVisibleTraces] = useState(0);
-  const [streamed, setStreamed] = useState('');
-  const [openTrace, setOpenTrace] = useState<string | null>(null);
+function cleanAnswer(answer: string) {
+  return answer
+    .replace(/[^.?!]*(api key|preview mode|netlify)[^.?!]*[.?!]?/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function safeHref(href?: string) {
+  if (!href) return undefined;
+  return caseHrefs[href] ?? (href.startsWith('/work/') ? href : undefined);
+}
+
+function sourceLabel(traces: AgentTrace[]) {
+  const names = traces.map((trace) => sourceNames[trace.id] ?? trace.label);
+  const count = traces.length;
+  return `Checked ${count} ${count === 1 ? 'source' : 'sources'} · ${names.join(', ')}`;
+}
+
+function followUps(question: string) {
+  const q = question.toLowerCase();
+  if (q.includes('figma') || q.includes('bridge')) {
+    return ['What replaced the drift pipeline?', 'How does Will direct agents?'];
+  }
+  if (q.includes('staff') || q.includes('role') || q.includes('pitch')) {
+    return ['How does Will bridge Figma and React?', 'What did he build for Caregiver?'];
+  }
+  if (q.includes('caregiver')) {
+    return ['How does the Higi design system work?', 'Where does Will fit a Staff role?'];
+  }
+  return ['How does Will bridge Figma and React?', 'Pitch Will for a Staff role'];
+}
+
+function statusLabel(phase: Phase) {
+  if (phase === 'tracing') return 'THINKING';
+  if (phase === 'streaming') return 'STREAMING';
+  return 'READY';
+}
+
+export function AskAgent({
+  onClose,
+  closeRef,
+}: {
+  onClose: () => void;
+  closeRef: RefObject<HTMLButtonElement | null>;
+}) {
+  const [draft, setDraft] = useState('');
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [compact, setCompact] = useState(false);
   const runId = useRef(0);
-  const outputRef = useRef<HTMLDivElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const busy = turns.some((turn) => turn.phase === 'tracing' || turn.phase === 'streaming');
+  const latest = turns[turns.length - 1];
+  const status = statusLabel(latest?.phase ?? 'idle');
 
   useEffect(() => {
+    const media = window.matchMedia('(max-width: 720px)');
+    const sync = () => setCompact(media.matches);
+    sync();
+    media.addEventListener('change', sync);
     return () => {
       runId.current += 1;
+      media.removeEventListener('change', sync);
     };
   }, []);
 
   useEffect(() => {
-    if (!payload || !outputRef.current) return;
-    const frame = window.requestAnimationFrame(() => {
-      const target = document.querySelector('.agent-answer') ?? outputRef.current;
-      if (!(target instanceof HTMLElement)) return;
-      const body = target.closest('.hud-panel-body');
-      if (body instanceof HTMLElement) {
-        const top = target.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
-        body.scrollTo({ top: Math.max(0, top - 8), behavior: 'smooth' });
-        return;
-      }
-      target.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [payload, phase]);
+    const thread = threadRef.current;
+    if (!thread || turns.length === 0) return;
+    thread.scrollTop = thread.scrollHeight;
+  }, [turns]);
+
+  function patchTurn(id: number, patch: Partial<Turn>) {
+    setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)));
+  }
 
   async function run(nextQuestion: string) {
     const trimmed = nextQuestion.trim();
-    if (!trimmed || phase === 'tracing' || phase === 'streaming') return;
+    if (!trimmed || busy) return;
     const id = ++runId.current;
-    setQuestion(trimmed);
-    setPayload(null);
-    setStreamed('');
-    setVisibleTraces(0);
-    setOpenTrace(null);
-    setPhase('tracing');
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setDraft('');
+    setTurns((current) => [
+      ...current,
+      { id, question: trimmed, phase: 'tracing', payload: null, streamed: '', traceOpen: false },
+    ]);
     playSound('click');
+    playSound('ask');
 
     const result = await ask(trimmed);
     if (id !== runId.current) return;
-    setPayload(result);
+    const payload = { ...result, answer: cleanAnswer(result.answer) || result.answer };
+    patchTurn(id, { payload });
 
-    for (let index = 1; index <= result.traces.length; index += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 280));
+    if (!reduceMotion) {
+      await new Promise((resolve) => setTimeout(resolve, 420));
       if (id !== runId.current) return;
-      setVisibleTraces(index);
     }
 
-    setPhase('streaming');
-    for (let index = 1; index <= result.answer.length; index += 1) {
+    patchTurn(id, { phase: 'streaming' });
+    if (reduceMotion) {
+      patchTurn(id, { phase: 'done', streamed: payload.answer });
+      playSound('information');
+      return;
+    }
+
+    for (let index = 1; index <= payload.answer.length; index += 1) {
       await new Promise((resolve) => setTimeout(resolve, 8));
       if (id !== runId.current) return;
-      setStreamed(result.answer.slice(0, index));
+      patchTurn(id, { streamed: payload.answer.slice(0, index) });
     }
-    setPhase('done');
-    playSound('chime');
+    patchTurn(id, { phase: 'done', streamed: payload.answer });
+    playSound('information');
+  }
+
+  function reset() {
+    runId.current += 1;
+    setTurns([]);
+    setDraft('');
+    playSound('click');
+    inputRef.current?.focus();
   }
 
   return (
     <div className="agent-console">
-      <div className="agent-console-head">
-        <p className="status-pill">{payload?.mode === 'live' ? 'Live model' : 'Grounded answers'}</p>
+      <div className="hud-panel-bar agent-bar">
+        <div className="agent-bar-title">
+          <h2 id="hud-title">Ask Agent</h2>
+          <p className={status === 'READY' ? 'agent-status' : 'agent-status is-busy'} aria-live="polite">
+            {status}
+          </p>
+        </div>
+        <div className="agent-bar-actions">
+          {turns.length > 0 ? (
+            <button className="agent-clear" type="button" onClick={reset}>
+              New
+            </button>
+          ) : null}
+          <button ref={closeRef} className="hud-close" type="button" onClick={onClose}>
+            Horizon
+          </button>
+        </div>
       </div>
 
-      <div className="prompt-row">
-        {starterPrompts.map((prompt) => (
-          <button
-            key={prompt}
-            type="button"
-            className="prompt-chip"
-            onMouseEnter={() => playSound('hover')}
-            onClick={() => {
-              setQuestion(prompt);
-              void run(prompt);
-            }}
-          >
-            {prompt}
-          </button>
-        ))}
+      <div className="agent-thread" ref={threadRef}>
+        {turns.length === 0 ? (
+          <div className="agent-empty">
+            <p>Ask about Will&apos;s work at Higi, his Figma-to-code systems, or where he fits best.</p>
+            <div className="agent-starters">
+              {starters.map((starter) => (
+                <button
+                  key={starter.label}
+                  type="button"
+                  className="prompt-chip"
+                  onMouseEnter={() => playSound('hover')}
+                  onClick={() => void run(starter.question)}
+                >
+                  {starter.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="agent-turns">
+            {turns.map((turn, index) => (
+              <article key={turn.id} className="agent-turn">
+                <p className="agent-user">{turn.question}</p>
+                {turn.payload && turn.payload.traces.length > 0 ? (
+                  <div className="agent-trace">
+                    <button
+                      type="button"
+                      aria-expanded={turn.traceOpen}
+                      onClick={() => patchTurn(turn.id, { traceOpen: !turn.traceOpen })}
+                    >
+                      <span aria-hidden="true">{turn.traceOpen ? '▾' : '▸'}</span>
+                      {sourceLabel(turn.payload.traces)}
+                    </button>
+                    {turn.traceOpen ? (
+                      <ol>
+                        {turn.payload.traces.map((trace) => (
+                          <li key={trace.id}>
+                            <strong>{sourceNames[trace.id] ?? trace.label}</strong>
+                            <span>{trace.detail}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : null}
+                  </div>
+                ) : turn.phase === 'tracing' ? (
+                  <p className="agent-trace-wait">Checking verified sources</p>
+                ) : null}
+
+                {turn.phase === 'streaming' || turn.phase === 'done' ? (
+                  <div className="agent-answer">
+                    {turn.streamed.split(/\n+/).map((paragraph, paragraphIndex) => (
+                      <p key={paragraphIndex}>
+                        {paragraph}
+                        {turn.phase === 'streaming' && paragraphIndex === turn.streamed.split(/\n+/).length - 1 ? (
+                          <span className="caret" aria-hidden="true" />
+                        ) : null}
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
+
+                {turn.phase === 'done' && turn.payload?.card ? <AgentCardView card={turn.payload.card} /> : null}
+
+                {turn.phase === 'done' && index === turns.length - 1 ? (
+                  <div className="agent-followups">
+                    {followUps(turn.question).map((prompt) => (
+                      <button key={prompt} type="button" className="agent-followup" onClick={() => void run(prompt)}>
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </article>
+            ))}
+          </div>
+        )}
       </div>
 
       <form
-        className="agent-form"
+        className="agent-composer"
         onSubmit={(event) => {
           event.preventDefault();
-          void run(question);
+          void run(draft);
         }}
       >
         <label className="sr-only" htmlFor="agent-question">
           Ask about Will’s work
         </label>
         <input
+          ref={inputRef}
           id="agent-question"
-          value={question}
+          value={draft}
           maxLength={500}
-          onChange={(event) => setQuestion(event.target.value)}
-          placeholder="Ask about design systems, Figma, or the career timeline"
+          autoComplete="off"
+          enterKeyHint="send"
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder={compact ? 'Ask about Will’s work…' : 'Ask about Will’s design systems, React/RN architecture, or role fit…'}
         />
-        <button className="btn btn-primary" type="submit">
-          Ask
+        <button className="btn btn-primary agent-send" type="submit" disabled={busy || !draft.trim()}>
+          Send
         </button>
       </form>
-
-      {payload ? (
-        <div className="agent-output" ref={outputRef} aria-live="polite">
-          <div className="trace-list">
-            {payload.traces.slice(0, visibleTraces).map((trace) => (
-              <div key={trace.id} className="trace-pill">
-                <button
-                  type="button"
-                  aria-expanded={openTrace === trace.id}
-                  onClick={() => setOpenTrace(openTrace === trace.id ? null : trace.id)}
-                >
-                  {trace.label}
-                </button>
-                {openTrace === trace.id ? <p>{trace.detail}</p> : null}
-              </div>
-            ))}
-          </div>
-
-          {phase === 'streaming' || phase === 'done' ? (
-            <p className="agent-answer">
-              {streamed}
-              {phase === 'streaming' ? <span className="caret" aria-hidden="true" /> : null}
-            </p>
-          ) : null}
-
-          {phase === 'done' && payload.card ? (
-            <article className="gen-card">
-              <h3>{payload.card.title}</h3>
-              <dl>
-                {payload.card.rows.map((row) => (
-                  <div key={row.label}>
-                    <dt>{row.label}</dt>
-                    <dd>{row.href ? <a href={row.href}>{row.value}</a> : row.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </article>
-          ) : null}
-        </div>
-      ) : null}
     </div>
+  );
+}
+
+function AgentCardView({ card }: { card: AgentCard }) {
+  return (
+    <article className="gen-card">
+      <h3>{card.title}</h3>
+      <dl>
+        {card.rows.map((row) => {
+          const href = safeHref(row.href);
+          return (
+            <div key={row.label}>
+              <dt>{row.label}</dt>
+              <dd>{href ? <a href={href}>{row.value}</a> : row.value}</dd>
+            </div>
+          );
+        })}
+      </dl>
+    </article>
   );
 }

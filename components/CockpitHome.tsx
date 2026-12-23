@@ -194,7 +194,7 @@ export function CockpitHome() {
     return () => window.removeEventListener('keydown', onKey);
   }, [trenchBriefing]);
 
-  const title = panel === 'work' ? 'Selected work' : panel === 'agent' ? 'Ask Will’s Agent' : 'Figma Lab';
+  const title = panel === 'work' ? 'Selected work' : panel === 'agent' ? 'Ask Agent' : 'Figma Lab';
 
   return (
     <div className="cockpit-home">
@@ -211,14 +211,16 @@ export function CockpitHome() {
       {panel ? (
         <div className={leaving ? 'hud-panel is-leaving' : 'hud-panel'} role="dialog" aria-modal="true" aria-labelledby="hud-title">
           <div className="hud-panel-frame" key={panel}>
-            <div className="hud-panel-surface">
+            <div className={panel === 'agent' ? 'hud-panel-surface is-agent' : 'hud-panel-surface'}>
+            {panel === 'agent' ? null : (
             <div className="hud-panel-bar">
               <h2 id="hud-title">{title}</h2>
               <button ref={closeRef} className="hud-close" type="button" onClick={closePanel}>
                 Horizon
               </button>
             </div>
-            <div className="hud-panel-body">
+            )}
+            <div className={panel === 'agent' ? 'hud-panel-body is-agent' : 'hud-panel-body'}>
               {panel === 'work' ? (
                 <div className="hud-work">
                   <p className="hud-lead">Design systems, design-to-code tooling, and product architecture.</p>
@@ -247,12 +249,7 @@ export function CockpitHome() {
                   </div>
                 </div>
               ) : null}
-              {panel === 'agent' ? (
-                <>
-                  <p className="hud-lead">A grounded console for design systems, Figma-to-code work, and the career timeline. Answers stay inside verified facts.</p>
-                  <AskAgent />
-                </>
-              ) : null}
+              {panel === 'agent' ? <AskAgent onClose={closePanel} closeRef={closeRef} /> : null}
               {panel === 'lab' ? (
                 <>
                   <p className="hud-lead">
