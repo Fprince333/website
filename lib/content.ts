@@ -1,6 +1,6 @@
 export const site = {
   name: 'Will Smith',
-  title: 'Will Smith — Frontend Architecture & Design Systems',
+  title: 'Will Smith · Frontend Architecture & Design Systems',
   description:
     'Will Smith is a frontend architecture and design systems engineer in Greenwich, CT. React, React Native, design-to-code tooling, and agent workflows.',
   url: 'https://www.lwilsonsmith.com',
@@ -15,10 +15,10 @@ export const site = {
 } as const;
 
 export const positioning =
-  'Frontend Architecture & Design Systems — React, React Native, design-to-code tooling, and agent workflows.';
+  'Frontend Architecture & Design Systems: React, React Native, design-to-code tooling, and agent workflows.';
 
 export const intro =
-  'I have 15+ years in frontend engineering and I am based in Greenwich, CT. I build design systems, cross-platform UI architecture, and design-to-code workflows—writing and reviewing code every day while partnering closely with product designers.';
+  'I have 15+ years in frontend engineering and I am based in Greenwich, CT. I build design systems, cross-platform UI architecture, and design-to-code workflows, writing and reviewing code every day alongside product designers.';
 
 export type CaseApproachItem = {
   title: string;
@@ -44,24 +44,24 @@ export const caseStudies: CaseStudy[] = [
     cardMetric: '262 stories · 9 packages',
     title: 'Cross-Platform Design System',
     summary:
-      'Shared React and React Native component library and token architecture powering web, mobile, and connected kiosk products. Started by earlier teammates; I took over leadership and continue maintaining it alongside fellow engineers.',
+      'Shared React and React Native component library used across web, mobile, and connected kiosk products. Earlier teammates started it; I took over leadership and continue maintaining it with fellow engineers.',
     role: 'Frontend Architecture & Design Systems Lead',
     stack: ['React', 'React Native', 'Storybook', 'Design tokens'],
     context: [
-      'Shipping one interface language across browser apps, native mobile clients, and touch-first kiosk hardware means library changes carry real downstream blast radius. I write and review code on this system every day, focusing on component APIs, semantic token boundaries, and safe adoption across product teams.',
+      'A single library change ships to web apps, native mobile clients, and touch-first kiosk screens at once. I write and review code on this system every day, keeping component APIs, semantic tokens, and upgrades predictable for the product teams that depend on it.',
     ],
     approach: [
       {
-        title: 'Cross-platform contracts by default',
-        body: 'Primitives and token boundaries are designed to hold across React web, React Native, and connected kiosk hardware rather than treating mobile or hardware as afterthoughts.',
+        title: 'Built for web, mobile, and kiosk together',
+        body: 'Components and semantic tokens are designed from the start to work across React web, React Native, and touch-first kiosk screens.',
       },
       {
-        title: 'Storybook as the public contract',
-        body: 'Consuming teams inspect component states, accessibility behavior, and edge cases in Storybook before pulling library updates into production packages.',
+        title: 'Storybook as the shared reference',
+        body: 'Product teams check component states, accessibility behavior, and edge cases in Storybook before pulling updates into their apps.',
       },
       {
-        title: 'Downstream consumption as the test',
-        body: 'Token adjustments and component API changes are evaluated by how cleanly multiple product teams can absorb them outside the library repository.',
+        title: 'Judged by real upgrades',
+        body: 'Every token and API change is weighed by how smoothly product teams can adopt it outside the library repo.',
       },
     ],
   },
@@ -71,24 +71,24 @@ export const caseStudies: CaseStudy[] = [
     cardMetric: '27 sync PRs → 19 Code Connect',
     title: 'Figma Drift Detection → Code Connect & Agent Triage',
     summary:
-      'Built an automated Figma-to-code drift pipeline, then replaced it with Figma Code Connect, an agent triage skill, repo agent docs, and custom lint rules enforcing style and token boundaries.',
+      'Built an automated Figma-to-code sync pipeline, then replaced it with Figma Code Connect, an agent triage skill, repo agent docs, and custom style and token lint rules.',
     role: 'Design-to-code tooling & agent workflows',
     stack: ['Figma', 'Figma Code Connect', 'GitHub', 'Jira', 'Custom lint'],
     context: [
-      'Shared component libraries and published Figma files drift quickly when design iterations move faster than manual reviews. Automated library diffs surfaced that divergence reliably, but turning every visual delta into a bulk sync pull request created review fatigue whenever upstream libraries shifted in batches.',
+      'Component libraries and Figma files drift fast when design updates outpace manual review. Automated diffs caught those mismatches, but turning every library update into a bulk pull request produced huge diffs that were painful to review.',
     ],
     approach: [
       {
-        title: 'Retire bulk syncs for explicit bindings',
-        body: 'Moving to Figma Code Connect shifted the workflow from periodic diff chasing to direct links between published Figma components and the production code teams ship.',
+        title: 'Link Figma straight to shipped components',
+        body: 'Figma Code Connect ties published Figma components directly to the production components teams import, replacing bulk sync PRs.',
       },
       {
-        title: 'Direct agents with reviewer-grade constraints',
-        body: 'When a Figma change lands, I direct agents using the figma-change-triage skill and repo agent docs so they verify mappings, token boundaries, and parity across Figma, GitHub, and Jira.',
+        title: 'Give agents clear review rules',
+        body: 'When a Figma update lands, I direct agents with the figma-change-triage skill and repo agent docs to check mappings, token usage, and cross-platform parity across Figma, GitHub, and Jira.',
       },
       {
-        title: 'Enforce token boundaries in CI',
-        body: 'Custom lint checks flag raw style and color values automatically so semantic tokens cannot be bypassed quietly during fast iteration, while I continue writing and reviewing code daily.',
+        title: 'Catch raw values in CI',
+        body: 'Custom lint rules flag hardcoded colors and inline style overrides before merge, while I continue writing and reviewing code every day.',
       },
     ],
   },
@@ -98,24 +98,24 @@ export const caseStudies: CaseStudy[] = [
     cardMetric: 'Designer left 1 week before kickoff',
     title: 'Caregiver App Visual & Token Foundation',
     summary:
-      'Stepped in to author the visual language and semantic token system alongside the React web architecture so engineering could start from real design contracts.',
+      'Stepped in to build the visual foundation and semantic tokens alongside the React web architecture so the team could start from reusable components.',
     role: 'Frontend Architecture & Kickoff Foundation',
     stack: ['React', 'Design tokens', 'Visual foundation'],
     context: [
-      'When the assigned designer departed unexpectedly right before build kickoff, the caregiver web application lacked the visual rules and token contracts needed to begin implementation cleanly. Rather than stall or hardcode throwaway screens, I stepped in to build the foundation alongside the frontend architecture.',
+      'The designer assigned to the caregiver web app left right before kickoff, leaving engineering without visual direction or design tokens. I stepped in to build the visual and token foundation myself alongside the React frontend architecture.',
     ],
     approach: [
       {
-        title: 'Start from systems, not static screens',
-        body: 'Defining typography, color roles, spacing, and surface contracts upfront gave the codebase reusable primitives instead of ad-hoc CSS overrides.',
+        title: 'Set up reusable foundations first',
+        body: 'Defining typography, color roles, spacing, and surface styles upfront gave the codebase shared components from the start.',
       },
       {
-        title: 'Co-design tokens with React architecture',
-        body: 'Authoring the semantic tokens and application components in the same pass kept naming, prop APIs, and state styling aligned from day one.',
+        title: 'Build tokens and React components together',
+        body: 'Writing the semantic tokens and application components in the same pass kept naming, props, and state styles aligned from day one.',
       },
       {
-        title: 'Keep scope grounded in engineering',
-        body: 'My day-to-day work remains frontend architecture—writing and reviewing code daily—stepping into visual foundations here specifically to unblock the kickoff gap.',
+        title: 'Engineering first',
+        body: 'My day-to-day work is frontend architecture, writing and reviewing code every day. Stepping into Caregiver’s visual foundation was a direct response to an open seat at kickoff.',
       },
     ],
   },
@@ -139,7 +139,7 @@ export const experience: ExperienceItem[] = [
     role: 'Senior Software Engineer / Frontend Architecture & Design Systems Lead',
     period: 'Present',
     current: true,
-    body: 'Write and review code daily. Lead the shared React and React Native design system, design-to-code tooling, and agent workflows across Figma, GitHub, and Jira.',
+    body: 'Write and review code every day. Lead the shared React and React Native design system, design-to-code tooling, and agent workflows across Figma, GitHub, and Jira.',
   },
   {
     org: 'Resolute Digital (Weber Shandwick)',

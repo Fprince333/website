@@ -110,21 +110,21 @@ function evaluate(state: SandboxState): { checks: Check[]; ratio: number } {
         id: 'connect',
         label: 'Figma Code Connect',
         state: 'pass',
-        detail: '19 component mappings bind Figma components to the shared library.',
+        detail: '19 component mappings link Figma components to the shared library.',
       },
       {
         id: 'token',
-        label: 'Token-boundary lint',
+        label: 'Token lint',
         state: tokenOk ? 'pass' : 'fail',
         detail: tokenOk
-          ? 'Change resolves cleanly through a semantic accent token.'
-          : `Raw hex ${state.rawHex} bypasses the semantic token boundary.`,
+          ? 'Uses a semantic accent token.'
+          : `Raw hex ${state.rawHex} skips semantic tokens.`,
       },
       {
         id: 'contrast',
         label: 'WCAG contrast',
         state: contrastOk ? 'pass' : 'fail',
-        detail: `Accent on raised surface is ${ratio.toFixed(2)}:1 (AA floor: 4.50:1).`,
+        detail: `Accent on raised surface is ${ratio.toFixed(2)}:1 (AA minimum: 4.50:1).`,
       },
       {
         id: 'parity',
@@ -132,7 +132,7 @@ function evaluate(state: SandboxState): { checks: Check[]; ratio: number } {
         state: state.density === 'compact' && !tapOk ? 'warn' : 'pass',
         detail:
           state.density === 'compact' && !tapOk
-            ? 'Compact density dropped the shared kiosk control below 44px.'
+            ? 'Compact density dropped the kiosk button below 44px.'
             : 'Web and React Native previews share radius, density, and accent tokens.',
       },
       {
@@ -140,8 +140,8 @@ function evaluate(state: SandboxState): { checks: Check[]; ratio: number } {
         label: 'Kiosk tap target',
         state: tapOk ? 'pass' : 'warn',
         detail: tapOk
-          ? `Touch target is ${state.tapTarget}px (meets 44px kiosk floor).`
-          : `Touch target is ${state.tapTarget}px — under the 44px kiosk floor.`,
+          ? `Touch target is ${state.tapTarget}px (meets 44px kiosk minimum).`
+          : `Touch target is ${state.tapTarget}px (under 44px kiosk minimum).`,
       },
     ],
   };
@@ -285,15 +285,15 @@ export function TriageSandbox() {
 
     if (state.accent === 'raw') {
       tone = 'fail';
-      message = `${label} press flagged · raw hex ${state.rawHex} fails token-boundary lint.`;
+      message = `${label} press flagged · raw hex ${state.rawHex} fails token lint.`;
       playSound('error');
     } else if (ratio < 4.5) {
       tone = 'fail';
-      message = `${label} press flagged · ${ratio.toFixed(2)}:1 contrast falls under 4.50:1 AA.`;
+      message = `${label} press flagged · ${ratio.toFixed(2)}:1 contrast is below 4.50:1 AA.`;
       playSound('error');
     } else if (surface === 'kiosk' && state.tapTarget < 44) {
       tone = 'warn';
-      message = `RN · Kiosk press warning · ${state.tapTarget}px hit target is under the 44px floor.`;
+      message = `RN · Kiosk press warning · ${state.tapTarget}px target is under the 44px minimum.`;
       playSound('warning');
     } else if (surface === 'kiosk') {
       message = `RN · Kiosk press OK · ${state.tapTarget}px target · ${ratio.toFixed(2)}:1 AA · accent.${state.accent}.`;
@@ -540,7 +540,7 @@ export function TriageSandbox() {
             data-tone={tapFeedback?.tone ?? 'idle'}
             aria-live="polite"
           >
-            {tapFeedback?.message ?? 'Tap either Continue button to test press contrast and target rules.'}
+            {tapFeedback?.message ?? 'Tap either Continue button to test contrast and tap-target rules.'}
           </p>
           <table className="token-table">
             <caption>Semantic token diff</caption>

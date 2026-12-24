@@ -255,10 +255,10 @@ export function CockpitHome() {
     <div className="cockpit-home">
       <section className="hero" aria-labelledby="hero-name">
         <TrenchRun identityHidden={isOpen || trenchBriefing}>
-          <p className="horizon-kicker">DESIGN SYSTEMS · FRONTEND PLATFORM · APPLIED AI</p>
+          <p className="horizon-kicker">DESIGN SYSTEMS · FRONTEND ARCHITECTURE · APPLIED AI</p>
           <h1 id="hero-name">Will Smith</h1>
           <p className="horizon-line">
-            I lead frontend architecture and design systems, writing React and React Native every day, and I direct agents across tools like Figma, GitHub, and Jira.
+            I build shared React and React Native UI systems, write code every day, and direct agents across Figma, GitHub, and Jira.
           </p>
         </TrenchRun>
       </section>
@@ -304,7 +304,7 @@ export function CockpitHome() {
                 inert={displayPanel !== 'work' || undefined}
               >
                 <div className="hud-pane-inner hud-work">
-                  <p className="hud-lead">Design systems, design-to-code tooling, and product architecture.</p>
+                  <p className="hud-lead">Design systems, design-to-code tooling, and frontend architecture.</p>
                   <div className="work-list">
                     {caseStudies.map((study) => (
                       <article key={study.slug} className="work-card">
@@ -377,8 +377,8 @@ export function CockpitHome() {
               >
                 <div className="hud-pane-inner hud-lab">
                   <p className="hud-lead">
-                    Change a token, watch figma-change-triage check Code Connect, lint, contrast, and cross-platform
-                    parity, then auto-fix with a semantic token.
+                    Edit a token below to see figma-change-triage check Code Connect, lint, contrast, and kiosk sizing,
+                    then auto-fix it.
                   </p>
                   <TriageSandbox />
                 </div>

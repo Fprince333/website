@@ -32,13 +32,13 @@ export const willKnowledge = {
     legalName: 'Leigh Wilson Smith',
     location: 'Greenwich, CT',
     workMode: 'Remote US',
-    experience: '15+ years in frontend engineering across React, React Native, and frontend platforms.',
+    experience: '15+ years in frontend engineering across React, React Native, and frontend architecture.',
   },
   currentRole: {
     org: 'Connected Health Platform',
     role: 'Senior Software Engineer / Frontend Architecture & Design Systems Lead',
     present:
-      'Will writes and reviews code daily. He leads the shared React and React Native design system, design-to-code tooling, and agent workflows across tools like Figma, GitHub, and Jira.',
+      'Will writes and reviews code every day. He leads the shared React and React Native design system, design-to-code tooling, and agent workflows across Figma, GitHub, and Jira.',
     designSystem:
       'The shared design system covers web, mobile, and connected kiosk products: 262 Storybook stories across 9 consuming packages. Earlier teammates originally started it. Will took over leadership, and fellow engineers continue to maintain and contribute. Will is not the sole owner.',
   },
@@ -46,10 +46,10 @@ export const willKnowledge = {
     pipeline:
       'Will built an automated Figma-to-code sync pipeline that diffed the published Figma library against the repo and opened drift PRs. There were 27 sync PRs. Single syncs flagged 54 and 89 changed components.',
     retirement:
-      'He retired that pipeline in July 2026 in favor of Figma Code Connect mappings (19 component mappings), an agent skill for Figma change triage named figma-change-triage, repo agent docs, and custom lint checks for style and token boundaries.',
+      'He retired that pipeline in July 2026 in favor of Figma Code Connect mappings (19 component mappings), an agent skill for Figma change triage named figma-change-triage, repo agent docs, and custom lint checks for styles and tokens.',
   },
   caregiver:
-    'On the Caregiver web application, the dedicated designer originally assigned left a week before kickoff. Will stepped in to fill the gap and built the visual and token design foundation himself, alongside the frontend architecture. This does not mean he directed visual design on older work.',
+    'On the Caregiver web application, the assigned designer left a week before kickoff. Will stepped in to fill the gap and built the visual and token design foundation himself, alongside the frontend architecture. This does not mean he directed visual design on older work.',
   past: [
     'Senior Software Engineer at Resolute Digital (Weber Shandwick), 2021. Lead developer on seafoodfrommaine.com and full-stack/frontend product delivery.',
     'Senior Technical Producer at Weber Shandwick, April 2019–2021. Rebuilt the Mars.com corporate homepage and design system, led the Cheez-It fan avatar builder, and owned the Weber Shandwick corporate site refresh.',
@@ -88,7 +88,7 @@ const traces = {
     id: 'figma',
     label: 'Inspecting Figma Code Connect',
     detail:
-      'Read the July 2026 shift from the drift-sync pipeline (27 sync PRs) to 19 Code Connect mappings, the figma-change-triage agent skill, repo agent docs, and token-boundary lint checks.',
+      'Read the July 2026 shift from the drift-sync pipeline (27 sync PRs) to 19 Code Connect mappings, the figma-change-triage agent skill, repo agent docs, and token lint checks.',
   },
   career: {
     id: 'career',
@@ -116,12 +116,12 @@ export function answerLocally(question: string): AgentPayload {
       mode: 'preview',
       traces: [traces.caregiver, traces.designSystem],
       answer:
-        'On the Caregiver web application, Will stepped in after the assigned designer departed unexpectedly and built the visual and token foundation himself alongside the React frontend architecture. That was specific to Caregiver rather than a claim of visual design direction on older work.',
+        'On the Caregiver web app, Will stepped in right before kickoff after the assigned designer left, building the visual and token foundation himself alongside the React frontend architecture. That work was specific to Caregiver, not visual design direction on older projects.',
       card: {
         kind: 'caregiver',
         title: 'Caregiver app foundation',
         rows: [
-          { label: 'Kickoff gap', value: 'Dedicated designer left 1 week before kickoff' },
+          { label: 'Kickoff gap', value: 'Assigned designer left 1 week before kickoff' },
           { label: 'Deliverables', value: 'Visual & token foundation + React architecture' },
           { label: 'Case study', value: 'Open the Caregiver write-up', href: '/work/caregiver-app-foundation/' },
         ],
@@ -134,7 +134,7 @@ export function answerLocally(question: string): AgentPayload {
       mode: 'preview',
       traces: [traces.figma, traces.designSystem],
       answer:
-        'Will first built an automated Figma-to-code pipeline that diffed the published Figma library against the repo and opened drift PRs. When bulk library shifts made diff-driven PRs too noisy, he retired the pipeline in July 2026 and moved to Figma Code Connect, the figma-change-triage agent skill, repo agent docs, and custom lint checks enforcing style and token boundaries.',
+        'Will first built an automated Figma-to-code pipeline that diffed the published Figma library against the repo and opened drift PRs. When bulk library updates made those PRs too noisy to review, he retired the pipeline in July 2026 and moved to Figma Code Connect, the figma-change-triage agent skill, repo agent docs, and custom lint rules for styles and tokens.',
       card: {
         kind: 'figma-agents',
         title: 'Figma to React path',
@@ -152,13 +152,13 @@ export function answerLocally(question: string): AgentPayload {
       mode: 'preview',
       traces: [traces.figma, traces.designSystem],
       answer:
-        'Will directs agents across tools like Figma, GitHub, and Jira while continuing to write and review code daily. After retiring the drift-sync pipeline in July 2026, agents triage Figma changes against Code Connect mappings and repo guidelines while lint rules enforce semantic token boundaries.',
+        'Will directs agents across Figma, GitHub, and Jira while continuing to write and review code every day. After retiring the drift-sync pipeline in July 2026, agents triage Figma updates against Code Connect mappings and repo agent docs while lint rules catch hardcoded colors and inline style overrides.',
       card: {
         kind: 'figma-agents',
         title: 'Agent workflow',
         rows: [
           { label: 'Triage skill', value: 'figma-change-triage' },
-          { label: 'Guardrails', value: 'Repo agent docs & token-boundary lint' },
+          { label: 'Guardrails', value: 'Repo agent docs & token lint' },
           { label: 'Case study', value: 'Open the Figma & agents write-up', href: '/work/figma-code-connect-agents/' },
         ],
       },
@@ -170,7 +170,7 @@ export function answerLocally(question: string): AgentPayload {
       mode: 'preview',
       traces: [traces.designSystem, traces.figma, traces.career],
       answer:
-        'Will brings 15+ years in frontend engineering across React, React Native, and platform architecture, working remote in the US from Greenwich, CT. He writes and reviews code daily while leading a shared cross-platform design system, evolving Figma-to-code agent workflows, and stepping up on product foundations when teams hit a kickoff gap.',
+        'Will brings 15+ years in frontend engineering across React, React Native, and frontend architecture, working remote in the US from Greenwich, CT. He writes and reviews code every day while leading a shared cross-platform design system, building Figma-to-code agent workflows, and taking on kickoff visual and token foundations when needed.',
       card: {
         kind: 'role-fit',
         title: 'Role-fit breakdown',
@@ -199,14 +199,14 @@ export function answerLocally(question: string): AgentPayload {
     mode: 'preview',
     traces: [traces.career, traces.designSystem],
     answer:
-      'Will Smith is a frontend architecture and design systems engineer in Greenwich, CT (remote US) with 15+ years across React, React Native, and frontend platforms. He currently writes and reviews code daily while leading a shared cross-platform design system and design-to-code workflows.',
+      'Will Smith is a frontend architecture and design systems engineer in Greenwich, CT (remote US) with 15+ years across React, React Native, and frontend architecture. He writes and reviews code every day while leading a shared cross-platform design system and design-to-code workflows.',
     card: {
       kind: 'career',
       title: 'Career timeline',
       rows: [
-        { label: 'Present', value: 'Connected Health Platform — Frontend Architecture & Design Systems Lead' },
-        { label: '2021', value: 'Resolute Digital — lead developer on seafoodfrommaine.com' },
-        { label: '2019–2021', value: 'Weber Shandwick — Mars.com, Cheez-It, corporate site' },
+        { label: 'Present', value: 'Connected Health Platform · Frontend Architecture & Design Systems Lead' },
+        { label: '2021', value: 'Resolute Digital · lead developer on seafoodfrommaine.com' },
+        { label: '2019–2021', value: 'Weber Shandwick · Mars.com, Cheez-It, corporate site' },
       ],
     },
   };

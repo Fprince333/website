@@ -13,10 +13,10 @@ export function CaseIllustration({ slug, variant = 'card' }: CaseIllustrationPro
 
   const ariaLabel =
     slug === 'cross-platform-design-system'
-      ? 'Schematic showing semantic design tokens and Storybook primitives wiring into web, mobile, and connected kiosk interfaces'
+      ? 'Schematic showing semantic design tokens and Storybook components wired into web, mobile, and connected kiosk interfaces'
       : slug === 'figma-code-connect-agents'
-        ? 'Schematic comparing retired Figma drift pull requests against the active Code Connect, agent triage, and CI lint pipeline'
-        : 'Schematic showing a visual and semantic token specification assembling into a caregiver web application blueprint';
+        ? 'Schematic comparing retired Figma drift pull requests with the active Code Connect, agent triage, and CI lint pipeline'
+        : 'Schematic showing visual rules and semantic tokens feeding into a caregiver React web app';
 
   return (
     <svg
@@ -62,7 +62,7 @@ export function CaseIllustration({ slug, variant = 'card' }: CaseIllustrationPro
           <rect x="48" y="118" width="52" height="10" rx="2" fill="var(--accent-cyan)" />
           <rect x="106" y="118" width="44" height="10" rx="2" className="bp-outline-cyan" />
 
-          {/* Storybook contract footer */}
+          {/* Storybook catalog footer */}
           <rect x="38" y="146" width="150" height="38" rx="2" className="bp-panel-magenta-soft" />
           <rect x="48" y="156" width="18" height="18" rx="2" fill="var(--accent-magenta)" fillOpacity="0.22" stroke="var(--accent-magenta)" strokeWidth="1" />
           <text x="57" y="169" textAnchor="middle" className="bp-glyph-magenta">
@@ -72,7 +72,7 @@ export function CaseIllustration({ slug, variant = 'card' }: CaseIllustrationPro
             STORYBOOK
           </text>
           <text x="74" y="176" className="bp-label-subtle">
-            PUBLIC CONTRACT
+            COMPONENT DOCS
           </text>
 
           {/* Routing bus traces */}

@@ -2356,7 +2356,7 @@ body.trench-locked {
   border-color: color-mix(in srgb, var(--accent-cyan) 45%, var(--border));
 }
 
-.arch-node-contract {
+.arch-node-catalog {
   border-color: color-mix(in srgb, var(--accent-magenta) 40%, var(--border));
 }
 
