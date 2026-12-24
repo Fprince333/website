@@ -1,10 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { playSound } from '@src/lib/soundEngine';
 
 type AccentChoice = 'cyan' | 'magenta' | 'amber' | 'raw';
-type CheckState = 'pass' | 'warn' | 'fail' | 'idle';
+type CheckState = 'pass' | 'warn' | 'fail' | 'scanning';
 type ScenarioId = 'healthy' | 'raw' | 'contrast' | 'tap' | 'custom';
 
 type SandboxState = {
@@ -19,8 +19,15 @@ type SandboxState = {
 type Check = {
   id: string;
   label: string;
-  state: CheckState;
+  state: Exclude<CheckState, 'scanning'>;
   detail: string;
+};
+
+type ScenarioPreset = {
+  id: Exclude<ScenarioId, 'custom'>;
+  label: string;
+  tone: 'pass' | 'warn' | 'fail';
+  next: SandboxState;
 };
 
 const initial: SandboxState = {
@@ -31,6 +38,40 @@ const initial: SandboxState = {
   density: 'comfortable',
   tapTarget: 44,
 };
+
+const scenarios: ScenarioPreset[] = [
+  {
+    id: 'healthy',
+    label: 'Healthy token',
+    tone: 'pass',
+    next: { ...initial },
+  },
+  {
+    id: 'raw',
+    label: 'Raw hex #ff2e93',
+    tone: 'fail',
+    next: { ...initial, accent: 'raw', rawHex: '#ff2e93' },
+  },
+  {
+    id: 'contrast',
+    label: 'Low-contrast magenta',
+    tone: 'fail',
+    next: { ...initial, accent: 'magenta', lowContrast: true },
+  },
+  {
+    id: 'tap',
+    label: 'Kiosk target < 44px',
+    tone: 'warn',
+    next: { ...initial, density: 'compact', tapTarget: 36 },
+  },
+];
+
+const accentOptions: { id: AccentChoice; label: string; swatch: string }[] = [
+  { id: 'cyan', label: 'cyan', swatch: '#5ce1ff' },
+  { id: 'magenta', label: 'magenta', swatch: '#ff7ad9' },
+  { id: 'amber', label: 'amber', swatch: '#ffc56b' },
+  { id: 'raw', label: 'raw hex', swatch: '#ff2e93' },
+];
 
 function relativeLuminance(hex: string) {
   const value = hex.replace('#', '');
@@ -54,7 +95,7 @@ function previewAccent(state: SandboxState) {
   return '#5ce1ff';
 }
 
-function evaluate(state: SandboxState): Check[] {
+function evaluate(state: SandboxState): { checks: Check[]; ratio: number } {
   const accent = previewAccent(state);
   const surface = '#0d081c';
   const ratio = contrast(accent, surface);
@@ -62,80 +103,152 @@ function evaluate(state: SandboxState): Check[] {
   const contrastOk = ratio >= 4.5;
   const tapOk = state.tapTarget >= 44;
 
-  return [
-    {
-      id: 'connect',
-      label: 'Figma Code Connect',
-      state: 'pass',
-      detail: '19 component mappings are in place for the shared library.',
-    },
-    {
-      id: 'token',
-      label: 'Token-boundary lint',
-      state: tokenOk ? 'pass' : 'fail',
-      detail: tokenOk
-        ? 'The change uses a semantic accent token.'
-        : `Raw hex ${state.rawHex} bypasses the token boundary.`,
-    },
-    {
-      id: 'contrast',
-      label: 'WCAG contrast',
-      state: contrastOk ? 'pass' : 'fail',
-      detail: `Accent on the raised surface is ${ratio.toFixed(2)}:1. AA text needs 4.5:1.`,
-    },
-    {
-      id: 'parity',
-      label: 'React Web + React Native parity',
-      state: state.density === 'compact' && state.tapTarget < 44 ? 'warn' : 'pass',
-      detail: 'Web and React Native previews read the same radius, density, and accent token.',
-    },
-    {
-      id: 'tap',
-      label: 'Kiosk tap target',
-      state: tapOk ? 'pass' : 'warn',
-      detail: tapOk ? 'Tap target is at least 44px.' : `Tap target is ${state.tapTarget}px, under the 44px floor.`,
-    },
-  ];
+  return {
+    ratio,
+    checks: [
+      {
+        id: 'connect',
+        label: 'Figma Code Connect',
+        state: 'pass',
+        detail: '19 component mappings bind Figma components to the shared library.',
+      },
+      {
+        id: 'token',
+        label: 'Token-boundary lint',
+        state: tokenOk ? 'pass' : 'fail',
+        detail: tokenOk
+          ? 'Change resolves cleanly through a semantic accent token.'
+          : `Raw hex ${state.rawHex} bypasses the semantic token boundary.`,
+      },
+      {
+        id: 'contrast',
+        label: 'WCAG contrast',
+        state: contrastOk ? 'pass' : 'fail',
+        detail: `Accent on raised surface is ${ratio.toFixed(2)}:1 (AA floor: 4.50:1).`,
+      },
+      {
+        id: 'parity',
+        label: 'React Web + React Native parity',
+        state: state.density === 'compact' && !tapOk ? 'warn' : 'pass',
+        detail:
+          state.density === 'compact' && !tapOk
+            ? 'Compact density dropped the shared kiosk control below 44px.'
+            : 'Web and React Native previews share radius, density, and accent tokens.',
+      },
+      {
+        id: 'tap',
+        label: 'Kiosk tap target',
+        state: tapOk ? 'pass' : 'warn',
+        detail: tapOk
+          ? `Touch target is ${state.tapTarget}px (meets 44px kiosk floor).`
+          : `Touch target is ${state.tapTarget}px — under the 44px kiosk floor.`,
+      },
+    ],
+  };
 }
 
 export function TriageSandbox() {
   const [state, setState] = useState<SandboxState>(initial);
   const [activeScenario, setActiveScenario] = useState<ScenarioId>('healthy');
-  const [checks, setChecks] = useState<Check[]>(() => evaluate(initial));
+  const initialEval = useMemo(() => evaluate(initial), []);
+  const [checks, setChecks] = useState<Check[]>(initialEval.checks);
+  const [ratio, setRatio] = useState<number>(initialEval.ratio);
   const [running, setRunning] = useState(false);
-  const [visible, setVisible] = useState(5);
+  const [resolvedCount, setResolvedCount] = useState(initialEval.checks.length);
+  const runIdRef = useRef(0);
 
-  const accent = previewAccent(state);
-  const failing = checks.some((check) => check.state === 'fail' || check.state === 'warn');
-
-  const tokenDiff = useMemo(
-    () => [
-      { token: '--accent', value: state.accent === 'raw' ? state.rawHex : `accent.${state.accent}` },
-      { token: '--radius-control', value: `${state.radius}px` },
-      { token: '--density', value: state.density },
-      { token: '--tap-target', value: `${state.tapTarget}px` },
-    ],
-    [state],
+  useEffect(
+    () => () => {
+      runIdRef.current += 1;
+    },
+    [],
   );
 
-  async function runTriage(next = state) {
-    setRunning(true);
-    setVisible(0);
-    playSound('click');
+  const accent = previewAccent(state);
+  const failCount = checks.filter((check) => check.state === 'fail').length;
+  const warnCount = checks.filter((check) => check.state === 'warn').length;
+  const passCount = checks.length - failCount - warnCount;
+  const needsFix = failCount > 0 || warnCount > 0;
+  const verdictTone: 'pass' | 'warn' | 'fail' | 'scanning' = running
+    ? 'scanning'
+    : failCount > 0
+      ? 'fail'
+      : warnCount > 0
+        ? 'warn'
+        : 'pass';
+
+  const tokenDiff = useMemo(() => {
+    const accentIssue =
+      state.accent === 'raw' ? 'lint fail' : state.lowContrast || ratio < 4.5 ? 'low contrast' : null;
+    const tapIssue = state.tapTarget < 44 ? '< 44px' : null;
+    return [
+      {
+        token: '--accent',
+        value: state.accent === 'raw' ? state.rawHex : state.lowContrast ? '#6a3d5c (override)' : `accent.${state.accent}`,
+        issue: accentIssue,
+        severity: accentIssue ? ('fail' as const) : ('pass' as const),
+      },
+      {
+        token: '--radius-control',
+        value: `${state.radius}px`,
+        issue: null,
+        severity: 'pass' as const,
+      },
+      {
+        token: '--density',
+        value: state.density,
+        issue: null,
+        severity: 'pass' as const,
+      },
+      {
+        token: '--tap-target',
+        value: `${state.tapTarget}px`,
+        issue: tapIssue,
+        severity: tapIssue ? ('warn' as const) : ('pass' as const),
+      },
+    ];
+  }, [state, ratio]);
+
+  async function runTriage(next = state, animate = true) {
+    const runId = ++runIdRef.current;
     const result = evaluate(next);
-    for (let index = 1; index <= result.length; index += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 180));
-      setVisible(index);
+    setChecks(result.checks);
+    setRatio(result.ratio);
+
+    const reduceMotion =
+      typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!animate || reduceMotion) {
+      setResolvedCount(result.checks.length);
+      setRunning(false);
+      return;
     }
-    setChecks(result);
+
+    setRunning(true);
+    setResolvedCount(0);
+    playSound('click');
+
+    for (let index = 1; index <= result.checks.length; index += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 110));
+      if (runIdRef.current !== runId) return;
+      setResolvedCount(index);
+    }
+
+    if (runIdRef.current !== runId) return;
     setRunning(false);
-    playSound('chime');
+    playSound('information');
   }
 
-  function apply(next: SandboxState, scenario: ScenarioId) {
-    setActiveScenario(scenario);
+  function applyScenario(preset: ScenarioPreset) {
+    setActiveScenario(preset.id);
+    setState(preset.next);
+    void runTriage(preset.next, true);
+  }
+
+  function updateCustom(patch: Partial<SandboxState>) {
+    const next: SandboxState = { ...state, ...patch };
+    setActiveScenario('custom');
     setState(next);
-    void runTriage(next);
+    void runTriage(next, false);
   }
 
   function autoFix() {
@@ -145,168 +258,242 @@ export function TriageSandbox() {
       lowContrast: false,
       tapTarget: Math.max(state.tapTarget, 44),
     };
-    apply(next, 'custom');
+    setActiveScenario(
+      next.accent === initial.accent && next.radius === initial.radius && next.density === initial.density && next.tapTarget === initial.tapTarget
+        ? 'healthy'
+        : 'custom',
+    );
+    setState(next);
+    void runTriage(next, true);
   }
+
+  const verdictLabel = running
+    ? `SCANNING ${resolvedCount}/${checks.length}`
+    : failCount > 0
+      ? `${passCount}/${checks.length} PASS · ${failCount} FAIL`
+      : warnCount > 0
+        ? `${passCount}/${checks.length} PASS · ${warnCount} WARN`
+        : `${checks.length}/${checks.length} CHECKS PASS`;
 
   return (
     <div className="triage">
-      <section className="triage-panel" aria-labelledby="figma-event-heading">
-        <h3 id="figma-event-heading">Figma change event</h3>
-        <div className="scenario-list">
-          <button
-            type="button"
-            className={activeScenario === 'healthy' ? 'is-active' : undefined}
-            aria-pressed={activeScenario === 'healthy'}
-            onClick={() => apply({ ...initial }, 'healthy')}
-          >
-            Healthy token update
-          </button>
-          <button
-            type="button"
-            className={activeScenario === 'raw' ? 'is-active' : undefined}
-            aria-pressed={activeScenario === 'raw'}
-            onClick={() => apply({ ...state, accent: 'raw', rawHex: '#ff2e93' }, 'raw')}
-          >
-            Raw hex #ff2e93 bypasses token boundary
-          </button>
-          <button
-            type="button"
-            className={activeScenario === 'contrast' ? 'is-active' : undefined}
-            aria-pressed={activeScenario === 'contrast'}
-            onClick={() => apply({ ...state, accent: 'magenta', lowContrast: true }, 'contrast')}
-          >
-            Low-contrast magenta on surface
-          </button>
-          <button
-            type="button"
-            className={activeScenario === 'tap' ? 'is-active' : undefined}
-            aria-pressed={activeScenario === 'tap'}
-            onClick={() => apply({ ...state, density: 'compact', tapTarget: 36 }, 'tap')}
-          >
-            Compact kiosk tap target &lt; 44px
-          </button>
+      <div className="triage-toolbar">
+        <div className="scenario-strip" role="group" aria-label="Figma change scenarios">
+          {scenarios.map((preset) => {
+            const active = activeScenario === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                className={active ? 'scenario-pill is-active' : 'scenario-pill'}
+                aria-pressed={active}
+                onClick={() => applyScenario(preset)}
+              >
+                <span className="scenario-dot" data-tone={preset.tone} aria-hidden="true" />
+                <span>{preset.label}</span>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="triage-controls">
-          <label>
+        <div className="triage-verdict" data-tone={verdictTone}>
+          <div className="triage-verdict-meta" aria-live="polite">
+            <span className="verdict-dot" aria-hidden="true" />
+            <span className="mono verdict-text">{verdictLabel}</span>
+            <span className="mono triage-skill-tag">figma-change-triage</span>
+          </div>
+          <div className="triage-verdict-actions">
+            {needsFix && !running ? (
+              <button className="btn btn-primary triage-action-btn" type="button" onClick={autoFix}>
+                Auto-fix token
+              </button>
+            ) : (
+              <button
+                className="btn triage-action-btn"
+                type="button"
+                disabled={running}
+                onClick={() => void runTriage(state, true)}
+              >
+                {running ? 'Running…' : 'Re-run triage'}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="triage-grid">
+        <section className="triage-panel triage-panel-controls" aria-labelledby="figma-controls-heading">
+          <div className="triage-panel-head">
+            <h3 id="figma-controls-heading">Token controls</h3>
+            <span className="mono triage-panel-kicker">
+              {activeScenario === 'custom' ? 'CUSTOM DIFF' : 'PRESET'}
+            </span>
+          </div>
+
+          <div className="triage-field-group">
             <span className="triage-field-label">Accent token</span>
-            <select
-              value={state.accent}
-              onChange={(event) => {
-                setActiveScenario('custom');
-                setState({ ...state, accent: event.target.value as AccentChoice, lowContrast: false });
-              }}
-            >
-              <option value="cyan">accent.cyan</option>
-              <option value="magenta">accent.magenta</option>
-              <option value="amber">accent.amber</option>
-              <option value="raw">raw hex</option>
-            </select>
-          </label>
-          <label>
+            <div className="swatch-grid" role="group" aria-label="Accent token">
+              {accentOptions.map((option) => {
+                const selected = state.accent === option.id && !state.lowContrast;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    className={selected ? 'swatch-btn is-active' : 'swatch-btn'}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      playSound('click');
+                      updateCustom({ accent: option.id, lowContrast: false });
+                    }}
+                  >
+                    <span className="swatch-chip" style={{ background: option.swatch }} aria-hidden="true" />
+                    <span className="mono">{option.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="triage-field-group">
+            <span className="triage-field-label">Spacing density</span>
+            <div className="density-toggle" role="group" aria-label="Spacing density">
+              {(['comfortable', 'compact'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={state.density === mode ? 'density-btn is-active' : 'density-btn'}
+                  aria-pressed={state.density === mode}
+                  onClick={() => {
+                    playSound('click');
+                    updateCustom({ density: mode });
+                  }}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label htmlFor="triage-radius">
             <span className="triage-field-label">
-              Corner radius <span className="mono">{state.radius}px</span>
+              <span>Corner radius</span>
+              <span className="mono">{state.radius}px</span>
             </span>
             <input
+              id="triage-radius"
+              name="triage-radius"
               type="range"
               min={0}
               max={20}
               value={state.radius}
-              onChange={(event) => {
-                setActiveScenario('custom');
-                setState({ ...state, radius: Number(event.target.value) });
-              }}
+              onChange={(event) => updateCustom({ radius: Number(event.target.value) })}
             />
           </label>
-          <label>
-            <span className="triage-field-label">Spacing density</span>
-            <select
-              value={state.density}
-              onChange={(event) => {
-                setActiveScenario('custom');
-                setState({ ...state, density: event.target.value as SandboxState['density'] });
+
+          <label htmlFor="triage-tap-target">
+            <span className="triage-field-label">
+              <span>Kiosk tap target</span>
+              <span className={state.tapTarget < 44 ? 'mono is-warn-text' : 'mono'}>
+                {state.tapTarget}px {state.tapTarget < 44 ? '(< 44px)' : ''}
+              </span>
+            </span>
+            <input
+              id="triage-tap-target"
+              name="triage-tap-target"
+              type="range"
+              min={32}
+              max={56}
+              step={2}
+              value={state.tapTarget}
+              onChange={(event) => updateCustom({ tapTarget: Number(event.target.value) })}
+            />
+          </label>
+        </section>
+
+        <section className="triage-panel triage-panel-checks" aria-labelledby="agent-triage-heading">
+          <div className="triage-panel-head">
+            <h3 id="agent-triage-heading">Agent triage</h3>
+            <span className="mono triage-panel-kicker">5 RULES</span>
+          </div>
+          <ul className="check-list">
+            {checks.map((check, index) => {
+              const displayState: CheckState = running && index >= resolvedCount ? 'scanning' : check.state;
+              return (
+                <li key={check.id} data-state={displayState}>
+                  <div className="check-head">
+                    <strong>{check.label}</strong>
+                    <span className="check-badge">{displayState === 'scanning' ? 'scan' : displayState}</span>
+                  </div>
+                  <p>{check.detail}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section className="triage-panel triage-panel-preview" aria-labelledby="preview-heading">
+          <div className="triage-panel-head">
+            <h3 id="preview-heading">Live preview</h3>
+            <span className={ratio < 4.5 ? 'mono triage-ratio is-fail' : 'mono triage-ratio'}>
+              {ratio.toFixed(2)}:1 AA
+            </span>
+          </div>
+          <div className="preview-pair">
+            <div
+              className="preview-surface"
+              style={{
+                ['--preview-accent' as string]: accent,
+                ['--preview-radius' as string]: `${state.radius}px`,
+                ['--preview-pad' as string]: state.density === 'compact' ? '0.6rem' : '0.85rem',
               }}
             >
-              <option value="comfortable">comfortable</option>
-              <option value="compact">compact</option>
-            </select>
-          </label>
-        </div>
-        <button className="btn" type="button" onClick={() => void runTriage()}>
-          Run triage
-        </button>
-      </section>
-
-      <section className="triage-panel" aria-labelledby="agent-triage-heading">
-        <div className="triage-panel-head">
-          <h3 id="agent-triage-heading">Agent triage</h3>
-          <p className="mono triage-skill-tag">figma-change-triage</p>
-        </div>
-        <ul className="check-list">
-          {checks.slice(0, visible).map((check) => (
-            <li key={check.id} data-state={check.state}>
-              <div className="check-head">
-                <strong>{check.label}</strong>
-                <span>{check.state}</span>
+              <div className="preview-surface-head">
+                <p className="mono">Web</p>
+                <span className="mono preview-spec">{state.density}</span>
               </div>
-              <p>{check.detail}</p>
-            </li>
-          ))}
-        </ul>
-        {running ? <p className="mono">Running triage pass…</p> : null}
-        {failing && !running ? (
-          <button className="btn btn-primary" type="button" onClick={autoFix}>
-            Auto-fix with semantic token
-          </button>
-        ) : null}
-      </section>
-
-      <section className="triage-panel" aria-labelledby="preview-heading">
-        <h3 id="preview-heading">Live preview</h3>
-        <div className="preview-pair">
-          <div
-            className="preview-surface"
-            style={{
-              ['--preview-accent' as string]: accent,
-              ['--preview-radius' as string]: `${state.radius}px`,
-              ['--preview-pad' as string]: state.density === 'compact' ? '0.45rem' : '0.75rem',
-            }}
-          >
-            <p className="mono">React Web</p>
-            <button type="button" className="preview-button" style={{ minHeight: state.tapTarget }}>
-              Continue
-            </button>
+              <button type="button" className="preview-button" style={{ minHeight: state.tapTarget }}>
+                Continue
+              </button>
+            </div>
+            <div
+              className="preview-surface preview-kiosk"
+              style={{
+                ['--preview-accent' as string]: accent,
+                ['--preview-radius' as string]: `${state.radius}px`,
+                ['--preview-pad' as string]: state.density === 'compact' ? '0.6rem' : '0.85rem',
+              }}
+            >
+              <div className="preview-surface-head">
+                <p className="mono">RN · Kiosk</p>
+                <span className={state.tapTarget < 44 ? 'mono preview-spec is-warn' : 'mono preview-spec'}>
+                  {state.tapTarget}px
+                </span>
+              </div>
+              <button type="button" className="preview-button" style={{ minHeight: state.tapTarget }}>
+                Continue
+              </button>
+            </div>
           </div>
-          <div
-            className="preview-surface preview-kiosk"
-            style={{
-              ['--preview-accent' as string]: accent,
-              ['--preview-radius' as string]: `${state.radius}px`,
-              ['--preview-pad' as string]: state.density === 'compact' ? '0.45rem' : '0.75rem',
-            }}
-          >
-            <p className="mono">React Native / Kiosk</p>
-            <button type="button" className="preview-button" style={{ minHeight: state.tapTarget }}>
-              Continue
-            </button>
-          </div>
-        </div>
-        <table className="token-table">
-          <caption>Semantic token diff</caption>
-          <tbody>
-            {tokenDiff.map((row) => (
-              <tr key={row.token}>
-                <td data-label="Token">
-                  <code>{row.token}</code>
-                </td>
-                <td data-label="Value">
-                  <code>{row.value}</code>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+          <table className="token-table">
+            <caption>Semantic token diff</caption>
+            <tbody>
+              {tokenDiff.map((row) => (
+                <tr key={row.token} data-severity={row.severity}>
+                  <td data-label="Token">
+                    <code>{row.token}</code>
+                  </td>
+                  <td data-label="Value">
+                    <span className="token-val-wrap">
+                      <code>{row.value}</code>
+                      {row.issue ? <span className="token-flag">{row.issue}</span> : null}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      </div>
     </div>
   );
 }

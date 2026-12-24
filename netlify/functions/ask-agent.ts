@@ -65,28 +65,62 @@ function systemPrompt() {
   ].join('\n');
 }
 
+const VALID_CARD_KINDS = new Set(['role-fit', 'design-system', 'career', 'figma-agents', 'caregiver']);
+
 function parseModelJson(text: string): Omit<AgentPayload, 'mode'> | null {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end <= start) return null;
   try {
-    const parsed = JSON.parse(text.slice(start, end + 1)) as Omit<AgentPayload, 'mode'>;
-    if (!parsed || typeof parsed.answer !== 'string' || !Array.isArray(parsed.traces)) return null;
-    return parsed;
+    const parsed = JSON.parse(text.slice(start, end + 1)) as Partial<Omit<AgentPayload, 'mode'>>;
+    if (!parsed || typeof parsed.answer !== 'string' || !parsed.answer.trim() || !Array.isArray(parsed.traces)) {
+      return null;
+    }
+    const traces = parsed.traces
+      .filter(
+        (t): t is AgentPayload['traces'][number] =>
+          Boolean(t && typeof t.id === 'string' && typeof t.label === 'string' && typeof t.detail === 'string'),
+      )
+      .slice(0, 6);
+
+    let card: AgentPayload['card'] = null;
+    if (
+      parsed.card &&
+      typeof parsed.card.title === 'string' &&
+      VALID_CARD_KINDS.has(parsed.card.kind) &&
+      Array.isArray(parsed.card.rows)
+    ) {
+      const rows = parsed.card.rows
+        .filter((r) => Boolean(r && typeof r.label === 'string' && typeof r.value === 'string'))
+        .map((r) => ({
+          label: r.label,
+          value: r.value,
+          ...(typeof r.href === 'string' ? { href: r.href } : {}),
+        }))
+        .slice(0, 6);
+      if (rows.length > 0) {
+        card = { kind: parsed.card.kind, title: parsed.card.title, rows };
+      }
+    }
+
+    return { traces, answer: parsed.answer.trim(), card };
   } catch {
     return null;
   }
 }
 
+const REQUEST_TIMEOUT_MS = 9000;
+
 async function askOpenAI(question: string) {
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: {
       authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'gpt-4.1-mini',
+      model: process.env.OPENAI_MODEL || 'gpt-4.1-mini',
       temperature: 0.2,
       response_format: { type: 'json_object' },
       messages: [
@@ -103,13 +137,14 @@ async function askOpenAI(question: string) {
 async function askAnthropic(question: string) {
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: {
       'x-api-key': process.env.ANTHROPIC_API_KEY || '',
       'anthropic-version': '2023-06-01',
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'claude-3-5-haiku-latest',
+      model: process.env.ANTHROPIC_MODEL || 'claude-haiku-4-5',
       max_tokens: 700,
       temperature: 0.2,
       system: systemPrompt(),
@@ -124,12 +159,13 @@ async function askAnthropic(question: string) {
 async function askXai(question: string) {
   const response = await fetch('https://api.x.ai/v1/chat/completions', {
     method: 'POST',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: {
       authorization: `Bearer ${process.env.XAI_API_KEY}`,
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'grok-3-mini',
+      model: process.env.XAI_MODEL || 'grok-3-mini',
       temperature: 0.2,
       messages: [
         { role: 'system', content: systemPrompt() },

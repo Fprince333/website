@@ -20,12 +20,20 @@ export const positioning =
 export const intro =
   'I have 15+ years in frontend engineering and I am based in Greenwich, CT. I build design systems, cross-platform UI architecture, and design-to-code workflows—writing and reviewing code every day while partnering closely with product designers.';
 
+export type CaseHighlight = {
+  label: string;
+  value: string;
+};
+
 export type CaseStudy = {
   slug: string;
+  eyebrow: string;
+  cardMetric: string;
   title: string;
   summary: string;
   role: string;
   stack: string[];
+  highlights: CaseHighlight[];
   context: string[];
   approach: string[];
   outcomes: string[];
@@ -34,11 +42,19 @@ export type CaseStudy = {
 export const caseStudies: CaseStudy[] = [
   {
     slug: 'higi-design-system',
+    eyebrow: '01 // DESIGN SYSTEM',
+    cardMetric: '262 stories · 9 packages',
     title: 'Higi Cross-Platform Design System',
     summary:
       'Took over leadership of the shared React and React Native component library and token architecture powering web, mobile, and connected kiosk products (262 Storybook stories across 9 consuming packages). Lewis Rhine and Corey originally started the system; Spencer Goodwine and Alex Lee continue to maintain and contribute.',
     role: 'Frontend Architecture & Design Systems Lead',
     stack: ['React', 'React Native', 'Storybook', 'Design tokens'],
+    highlights: [
+      { label: 'Public catalog', value: '262 Storybook stories' },
+      { label: 'Adoption', value: '9 consuming packages' },
+      { label: 'Surfaces', value: 'Web, mobile & kiosk' },
+      { label: 'Stewardship', value: 'Started by Lewis Rhine & Corey; led by Will; maintained by Spencer Goodwine & Alex Lee' },
+    ],
     context: [
       'Higi ships web, mobile, and connected kiosk products that need one shared interface language. Lewis Rhine and Corey originally started the shared React and React Native design system. Will took over leadership of that system. Spencer Goodwine and Alex Lee still maintain and contribute to it.',
       'Will writes and reviews code on this system every day. The work is frontend architecture: component contracts, token boundaries, and the path from design decisions into the packages product teams consume.',
@@ -58,11 +74,19 @@ export const caseStudies: CaseStudy[] = [
   },
   {
     slug: 'figma-code-connect-agents',
+    eyebrow: '02 // DESIGN-TO-CODE & AGENTS',
+    cardMetric: '27 sync PRs → 19 Code Connect mappings',
     title: 'Figma Drift Detection → Code Connect & Agent Triage',
     summary:
       'Built an automated Figma-to-code sync pipeline that diffed the published Figma library against the repo and opened drift PRs (27 sync PRs; single syncs flagged 54 and 89 changed components), then retired it in July 2026 in favor of Figma Code Connect mappings (19 component mappings), an agent skill for Figma change triage, repo agent docs, and custom lint rules enforcing style and token boundaries.',
     role: 'Design-to-code tooling and agent workflows',
     stack: ['Figma', 'Figma Code Connect', 'GitHub', 'Jira', 'Custom lint'],
+    highlights: [
+      { label: 'Retired pipeline', value: '27 sync PRs (54 & 89 components in single syncs)' },
+      { label: 'Transitioned', value: 'Retired July 2026' },
+      { label: 'Code Connect', value: '19 component mappings' },
+      { label: 'Guardrails', value: 'figma-change-triage skill, repo agent docs & custom lint' },
+    ],
     context: [
       'The shared library and the published Figma library can drift. Will built an automated Figma-to-code sync pipeline that diffed the published Figma library against the repo and opened drift pull requests when the two disagreed.',
       'That pipeline did its job, and it also showed the cost of treating every visual delta as a sync event. In July 2026 Will retired the pipeline and replaced it with a tighter path: Code Connect mappings, an agent skill, repo agent docs, and lint checks.',
@@ -82,11 +106,19 @@ export const caseStudies: CaseStudy[] = [
   },
   {
     slug: 'higi-caregiver',
+    eyebrow: '03 // PRODUCT FOUNDATION',
+    cardMetric: 'Visual & token foundation + React architecture',
     title: 'Higi Caregiver Visual & Token Foundation',
     summary:
       'Stepped in to build the visual and token foundation for the Higi Caregiver app alongside its frontend architecture after the dedicated designer left a week before kickoff.',
     role: 'Frontend architecture, plus the visual and token foundation',
     stack: ['React', 'Design tokens', 'Visual foundation'],
+    highlights: [
+      { label: 'Kickoff context', value: 'Dedicated designer left 1 week before kickoff' },
+      { label: 'Visual & tokens', value: 'Built directly by Will to unblock kickoff' },
+      { label: 'Frontend', value: 'Caregiver React architecture' },
+      { label: 'Scope note', value: 'Specific to Caregiver — not older visual direction' },
+    ],
     context: [
       'Higi Caregiver had a dedicated designer assigned to the project. That designer left a week before kickoff, which left the product without the visual and token foundation the build needed.',
       'Will stepped in to fill that gap. He built the visual and token design foundation himself, alongside the frontend architecture. This is specific to Caregiver. It is not a claim that he directed visual design on older work, and it is not a designer-first framing of his role.',

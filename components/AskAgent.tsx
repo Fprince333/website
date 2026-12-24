@@ -295,6 +295,7 @@ export function AskAgent({
         <input
           ref={inputRef}
           id="agent-question"
+          name="question"
           value={draft}
           maxLength={500}
           autoComplete="off"

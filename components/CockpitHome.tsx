@@ -269,8 +269,10 @@ export function CockpitHome() {
                       <article key={study.slug} className="work-card">
                         <a className="work-item" href={`/work/${study.slug}/`}>
                           <div className="work-item-head">
-                            <p className="work-card-meta">{study.role}</p>
+                            <p className="work-card-eyebrow mono">{study.eyebrow}</p>
                             <h3>{study.title}</h3>
+                            <p className="work-card-meta">{study.role}</p>
+                            <p className="work-card-metric mono">{study.cardMetric}</p>
                           </div>
                           <p className="work-item-summary">{study.summary}</p>
                           <div className="work-card-footer">
