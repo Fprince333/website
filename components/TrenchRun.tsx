@@ -108,6 +108,19 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
   const [hasStartedPlaying, setHasStartedPlaying] = useState(false);
   const [hasEnded, setHasEnded] = useState(false);
   const scrollLockY = useRef<number | null>(null);
+  const failTimerRef = useRef<number | null>(null);
+  const sessionReleaseRef = useRef<number | null>(null);
+
+  const clearFailureTimers = () => {
+    if (failTimerRef.current !== null) {
+      window.clearTimeout(failTimerRef.current);
+      failTimerRef.current = null;
+    }
+    if (sessionReleaseRef.current !== null) {
+      window.clearTimeout(sessionReleaseRef.current);
+      sessionReleaseRef.current = null;
+    }
+  };
 
   const unlockPageScroll = () => {
     if (scrollLockY.current === null) return;
@@ -129,7 +142,10 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
   useEffect(() => {
     modeRef.current = mode;
-    if (mode !== 'playing') setGameAudioSessionActive(false);
+    if (mode !== 'playing' && mode !== 'lost') {
+      clearFailureTimers();
+      setGameAudioSessionActive(false);
+    }
     syncLoopRef.current?.();
   }, [mode]);
 
@@ -601,6 +617,16 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       return { x: px, y: py, scale: 1 / depth };
     };
 
+    const shipVisualZ = () => {
+      if (height <= 0) return 0.145;
+      const horizon = height * 0.42;
+      const span = Math.max(1, height - horizon);
+      const shipFloor = width < 720 ? height - 116 : height - 108;
+      const targetY = Math.min(shipFloor, horizon + span * (0.11 / 0.12) * 0.98);
+      const scaleAtShip = Math.max(0.2, (targetY - horizon) / (span * 0.98));
+      return 0.11 / scaleAtShip;
+    };
+
     const burst = (x: number, y: number, color: string) => {
       const game = gameRef.current;
       for (let i = 0; i < 18; i += 1) {
@@ -790,10 +816,15 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       ctx.globalAlpha = 1;
       if (!playing) return;
 
+      const hitZ = shipVisualZ();
+
       for (const obstacle of game.obstacles) {
-        if (obstacle.hit || obstacle.z < 0.15) continue;
+        if (obstacle.hit || obstacle.z < hitZ - 0.042) continue;
         const point = project(obstacle.lane, obstacle.z, roll);
         const size = 20 * point.scale;
+        const passAlpha = obstacle.z < hitZ - 0.012 ? Math.max(0, (obstacle.z - (hitZ - 0.042)) / 0.03) : 1;
+        ctx.save();
+        ctx.globalAlpha = passAlpha;
         if (obstacle.kind === 'turret') {
           ctx.strokeStyle = palette.amber;
           ctx.fillStyle = palette.amber;
@@ -824,7 +855,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
           ctx.beginPath();
           ctx.rect(left, top, gateW, gateH);
           ctx.clip();
-          ctx.globalAlpha = 0.55;
+          ctx.globalAlpha = passAlpha * 0.55;
           for (let hatch = -gateH; hatch < gateW; hatch += 7) {
             ctx.beginPath();
             ctx.moveTo(left + hatch, top);
@@ -838,6 +869,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
           ctx.lineTo(point.x + size * 0.35, point.y - size * 0.15);
           ctx.stroke();
         }
+        ctx.restore();
       }
 
       for (const bolt of game.bolts) {
@@ -920,10 +952,9 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         ctx.restore();
       }
 
-      const ship = project(game.playerX, 0.12, roll);
+      const ship = project(game.playerX, hitZ, roll);
       ctx.save();
-      const shipFloor = width < 720 ? height - 116 : height - 108;
-      ctx.translate(ship.x, Math.min(shipFloor, ship.y));
+      ctx.translate(ship.x, ship.y);
       ctx.rotate(game.roll * 0.35);
       ctx.strokeStyle = game.invuln > 0 && Math.floor(time / 80) % 2 === 0 ? palette.magenta : palette.cyan;
       ctx.lineWidth = 2;
@@ -937,8 +968,6 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
       ctx.restore();
 
       if (game.muzzle > 0) {
-        const shipFlash = project(game.playerX, 0.12, roll);
-        const shipY = Math.min(width < 720 ? height - 116 : height - 108, shipFlash.y);
         ctx.save();
         ctx.globalAlpha = Math.min(1, game.muzzle * 8);
         ctx.fillStyle = '#fff7fb';
@@ -946,7 +975,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         ctx.shadowBlur = 22;
         for (const wing of [-22, -10, 10, 22]) {
           ctx.beginPath();
-          ctx.arc(shipFlash.x + wing, shipY - 2, 6, 0, Math.PI * 2);
+          ctx.arc(ship.x + wing, ship.y - 2, 6, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -1025,6 +1054,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     };
 
     const finish = (result: 'won' | 'lost') => {
+      clearFailureTimers();
       stopAllTrenchAudio(0.12);
       modeRef.current = result;
       setMode(result);
@@ -1036,7 +1066,17 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         hits: game.hits,
         time: (performance.now() - game.startedAt) / 1000,
       });
-      if (result === 'lost') playSound('trenchFail');
+      if (result === 'lost') {
+        playSound('boom');
+        failTimerRef.current = window.setTimeout(() => {
+          failTimerRef.current = null;
+          if (modeRef.current === 'lost') playSound('trenchFail');
+        }, 380);
+        sessionReleaseRef.current = window.setTimeout(() => {
+          sessionReleaseRef.current = null;
+          if (modeRef.current === 'lost') setGameAudioSessionActive(false);
+        }, 2600);
+      }
     };
 
     const update = (dt: number) => {
@@ -1065,13 +1105,14 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         game.spawnIn = 1.15 + Math.random() * 0.55;
       }
 
+      const hitZ = shipVisualZ();
       const approach = (game.distance < 2500 ? 0.55 : 0.42) * PACE;
       for (const obstacle of game.obstacles) obstacle.z -= dt * approach;
-      game.obstacles = game.obstacles.filter((obstacle) => obstacle.z > 0.02);
+      game.obstacles = game.obstacles.filter((obstacle) => obstacle.z > Math.max(0.05, hitZ - 0.048));
 
       for (const bolt of game.bolts) {
         bolt.z += dt * 1.25;
-        const travel = Math.min(1, Math.max(0, (bolt.z - 0.14) / (AIM_Z - 0.14)));
+        const travel = Math.min(1, Math.max(0, (bolt.z - hitZ) / (AIM_Z - hitZ)));
         bolt.x = bolt.startX + (bolt.aimX - bolt.startX) * travel;
         if (bolt.z > AIM_Z) bolt.fade -= dt * 1.15;
       }
@@ -1093,17 +1134,22 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
       if (game.invuln <= 0 && game.torpedo <= 0) {
         for (const obstacle of game.obstacles) {
-          if (!obstacle.hit && obstacle.z < 0.16 && Math.abs(obstacle.lane - game.playerX) < 0.2) {
+          if (
+            !obstacle.hit &&
+            obstacle.z <= hitZ + 0.028 &&
+            obstacle.z >= hitZ - 0.014 &&
+            Math.abs(obstacle.lane - game.playerX) < 0.2
+          ) {
             obstacle.hit = true;
             game.shields -= 1;
             game.invuln = 1.25;
             game.flash = 0.35;
-            playSound('hit');
-            if (game.shields === 1) playSound('r2Hit');
             if (game.shields <= 0) {
               finish('lost');
               return;
             }
+            playSound('hit');
+            if (game.shields === 1) playSound('r2Hit');
           }
         }
       }
@@ -1213,10 +1259,11 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         playSound('torpedo');
         return;
       }
+      const spawnZ = shipVisualZ();
       for (const wing of [-1.15, -0.42, 0.42, 1.15]) {
         game.bolts.push({
           wing,
-          z: 0.14,
+          z: spawnZ,
           x: game.playerX + wing * 0.18,
           startX: game.playerX + wing * 0.18,
           aimX: game.playerX,
@@ -1228,6 +1275,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && modeRef.current !== 'ambient') {
+        clearFailureTimers();
         stopAllTrenchAudio(0.1);
         setGameAudioSessionActive(false);
         modeRef.current = 'ambient';
@@ -1333,6 +1381,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
     const api = {
       start: () => {
+        clearFailureTimers();
         gameRef.current = createGame();
         flightBlendAt.current = performance.now();
         modeRef.current = 'playing';
@@ -1344,6 +1393,9 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         gameRef.current.flash = 0.9;
         playSound('detonate');
       },
+      lose: () => {
+        finish('lost');
+      },
       fire,
       bolts: () => gameRef.current.bolts.length,
       torpedo: () => gameRef.current.torpedo,
@@ -1353,6 +1405,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
     return () => {
       running = false;
+      clearFailureTimers();
       stopAllTrenchAudio(0.08);
       syncLoopRef.current = null;
       if (frame) cancelAnimationFrame(frame);
@@ -1374,6 +1427,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
   }, []);
 
   const openBriefing = () => {
+    clearFailureTimers();
     preloadVictoryVideo();
     primeVictoryVideo();
     unlockAudio();
@@ -1383,6 +1437,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     window.dispatchEvent(new Event('lws-trench-briefing'));
   };
   const startFlight = () => {
+    clearFailureTimers();
     preloadVictoryVideo();
     primeVictoryVideo();
     setGameAudioSessionActive(true);
@@ -1396,6 +1451,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     playSound('trenchLaunch');
   };
   const exit = () => {
+    clearFailureTimers();
     stopAllTrenchAudio(0.1);
     setGameAudioSessionActive(false);
     modeRef.current = 'ambient';
