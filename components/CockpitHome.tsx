@@ -274,21 +274,7 @@ export function CockpitHome() {
         <CraftFrame className="hud-panel-frame">
           <div className="hud-panel-surface">
             <div className="hud-panel-bar">
-              <div className="hud-panel-title-wrap">
-                <h2 id="hud-title">{title}</h2>
-                {displayPanel === 'agent' ? (
-                  <span
-                    className={
-                      agentMeta.status === 'READY'
-                        ? 'hud-agent-status'
-                        : 'hud-agent-status is-busy'
-                    }
-                    aria-live="polite"
-                  >
-                    {agentMeta.status}
-                  </span>
-                ) : null}
-              </div>
+              <h2 id="hud-title">{title}</h2>
               <div className="hud-panel-bar-actions">
                 {displayPanel === 'agent' && agentMeta.hasTurns ? (
                   <button
