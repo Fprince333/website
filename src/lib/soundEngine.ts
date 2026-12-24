@@ -16,7 +16,9 @@ type SoundName =
   | 'detonate'
   | 'victory'
   | 'ask'
-  | 'information';
+  | 'information'
+  | 'error'
+  | 'warning';
 
 const SAMPLE_URLS = {
   click: '/static/sound/click.mp3',
@@ -454,7 +456,7 @@ export function playSound(name: SoundName) {
     playSample('typing');
     return;
   }
-  if (name === 'ask' || name === 'information') {
+  if (name === 'ask' || name === 'information' || name === 'error' || name === 'warning') {
     playSample(name);
     return;
   }

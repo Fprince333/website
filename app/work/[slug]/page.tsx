@@ -65,52 +65,26 @@ export default async function CaseStudyPage({ params }: PageProps) {
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
-                <dl className="case-specs" aria-label="Verified project specifications">
-                  {study.highlights.map((item) => (
-                    <div key={item.label}>
-                      <dt>{item.label}</dt>
-                      <dd>{item.value}</dd>
-                    </div>
-                  ))}
-                </dl>
               </header>
 
               <div className="prose">
                 <CaseArchitecture slug={study.slug} />
 
                 <section className="case-block" aria-labelledby="context-heading">
-                  <div className="case-section-head">
-                    <p className="mono case-eyebrow">01 // CONTEXT</p>
-                    <h2 id="context-heading">Context</h2>
-                  </div>
+                  <h2 id="context-heading">Context</h2>
                   {study.context.map((paragraph) => (
                     <p key={paragraph}>{paragraph}</p>
                   ))}
                 </section>
 
                 <section className="case-block" aria-labelledby="approach-heading">
-                  <div className="case-section-head">
-                    <p className="mono case-eyebrow">02 // EXECUTION</p>
-                    <h2 id="approach-heading">Architecture and approach</h2>
-                  </div>
-                  <ol className="case-approach-list">
-                    {study.approach.map((paragraph, stepIndex) => (
-                      <li key={paragraph}>
-                        <span className="mono case-step-num">{String(stepIndex + 1).padStart(2, '0')}</span>
-                        <p>{paragraph}</p>
+                  <h2 id="approach-heading">Architecture and approach</h2>
+                  <ul className="case-approach-list">
+                    {study.approach.map((item) => (
+                      <li key={item.title}>
+                        <h3>{item.title}</h3>
+                        <p>{item.body}</p>
                       </li>
-                    ))}
-                  </ol>
-                </section>
-
-                <section className="case-block" aria-labelledby="outcomes-heading">
-                  <div className="case-section-head">
-                    <p className="mono case-eyebrow">03 // VERIFIED FACTS</p>
-                    <h2 id="outcomes-heading">Outcomes</h2>
-                  </div>
-                  <ul className="case-outcomes">
-                    {study.outcomes.map((item) => (
-                      <li key={item}>{item}</li>
                     ))}
                   </ul>
                 </section>

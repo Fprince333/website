@@ -147,6 +147,13 @@ function evaluate(state: SandboxState): { checks: Check[]; ratio: number } {
   };
 }
 
+type TapFeedback = {
+  surface: 'web' | 'kiosk';
+  tone: 'pass' | 'warn' | 'fail';
+  message: string;
+  count: number;
+};
+
 export function TriageSandbox() {
   const [state, setState] = useState<SandboxState>(initial);
   const [activeScenario, setActiveScenario] = useState<ScenarioId>('healthy');
@@ -155,6 +162,7 @@ export function TriageSandbox() {
   const [ratio, setRatio] = useState<number>(initialEval.ratio);
   const [running, setRunning] = useState(false);
   const [resolvedCount, setResolvedCount] = useState(initialEval.checks.length);
+  const [tapFeedback, setTapFeedback] = useState<TapFeedback | null>(null);
   const runIdRef = useRef(0);
 
   useEffect(
@@ -241,6 +249,7 @@ export function TriageSandbox() {
   function applyScenario(preset: ScenarioPreset) {
     setActiveScenario(preset.id);
     setState(preset.next);
+    setTapFeedback(null);
     void runTriage(preset.next, true);
   }
 
@@ -248,6 +257,7 @@ export function TriageSandbox() {
     const next: SandboxState = { ...state, ...patch };
     setActiveScenario('custom');
     setState(next);
+    setTapFeedback(null);
     void runTriage(next, false);
   }
 
@@ -264,7 +274,41 @@ export function TriageSandbox() {
         : 'custom',
     );
     setState(next);
+    setTapFeedback(null);
     void runTriage(next, true);
+  }
+
+  function testPreviewSurface(surface: 'web' | 'kiosk') {
+    const label = surface === 'web' ? 'Web' : 'RN · Kiosk';
+    let tone: TapFeedback['tone'] = 'pass';
+    let message = '';
+
+    if (state.accent === 'raw') {
+      tone = 'fail';
+      message = `${label} press flagged · raw hex ${state.rawHex} fails token-boundary lint.`;
+      playSound('error');
+    } else if (ratio < 4.5) {
+      tone = 'fail';
+      message = `${label} press flagged · ${ratio.toFixed(2)}:1 contrast falls under 4.50:1 AA.`;
+      playSound('error');
+    } else if (surface === 'kiosk' && state.tapTarget < 44) {
+      tone = 'warn';
+      message = `RN · Kiosk press warning · ${state.tapTarget}px hit target is under the 44px floor.`;
+      playSound('warning');
+    } else if (surface === 'kiosk') {
+      message = `RN · Kiosk press OK · ${state.tapTarget}px target · ${ratio.toFixed(2)}:1 AA · accent.${state.accent}.`;
+      playSound('information');
+    } else {
+      message = `Web press OK · ${state.density} · ${state.radius}px radius · ${ratio.toFixed(2)}:1 AA.`;
+      playSound('click');
+    }
+
+    setTapFeedback((prev) => ({
+      surface,
+      tone,
+      message,
+      count: (prev?.count ?? 0) + 1,
+    }));
   }
 
   const verdictLabel = running
@@ -393,9 +437,7 @@ export function TriageSandbox() {
           <label htmlFor="triage-tap-target">
             <span className="triage-field-label">
               <span>Kiosk tap target</span>
-              <span className={state.tapTarget < 44 ? 'mono is-warn-text' : 'mono'}>
-                {state.tapTarget}px {state.tapTarget < 44 ? '(< 44px)' : ''}
-              </span>
+              <span className={state.tapTarget < 44 ? 'mono is-warn-text' : 'mono'}>{state.tapTarget}px</span>
             </span>
             <input
               id="triage-tap-target"
@@ -413,7 +455,7 @@ export function TriageSandbox() {
         <section className="triage-panel triage-panel-checks" aria-labelledby="agent-triage-heading">
           <div className="triage-panel-head">
             <h3 id="agent-triage-heading">Agent triage</h3>
-            <span className="mono triage-panel-kicker">5 RULES</span>
+            <span className="mono triage-panel-kicker">CHECKS</span>
           </div>
           <ul className="check-list">
             {checks.map((check, index) => {
@@ -440,7 +482,11 @@ export function TriageSandbox() {
           </div>
           <div className="preview-pair">
             <div
-              className="preview-surface"
+              className={
+                tapFeedback?.surface === 'web'
+                  ? `preview-surface is-tested is-tone-${tapFeedback.tone}`
+                  : 'preview-surface'
+              }
               style={{
                 ['--preview-accent' as string]: accent,
                 ['--preview-radius' as string]: `${state.radius}px`,
@@ -451,12 +497,21 @@ export function TriageSandbox() {
                 <p className="mono">Web</p>
                 <span className="mono preview-spec">{state.density}</span>
               </div>
-              <button type="button" className="preview-button" style={{ minHeight: state.tapTarget }}>
+              <button
+                type="button"
+                className="preview-button"
+                style={{ minHeight: state.tapTarget }}
+                onClick={() => testPreviewSurface('web')}
+              >
                 Continue
               </button>
             </div>
             <div
-              className="preview-surface preview-kiosk"
+              className={
+                tapFeedback?.surface === 'kiosk'
+                  ? `preview-surface preview-kiosk is-tested is-tone-${tapFeedback.tone}`
+                  : 'preview-surface preview-kiosk'
+              }
               style={{
                 ['--preview-accent' as string]: accent,
                 ['--preview-radius' as string]: `${state.radius}px`,
@@ -469,11 +524,24 @@ export function TriageSandbox() {
                   {state.tapTarget}px
                 </span>
               </div>
-              <button type="button" className="preview-button" style={{ minHeight: state.tapTarget }}>
+              <button
+                type="button"
+                className="preview-button"
+                style={{ minHeight: state.tapTarget }}
+                onClick={() => testPreviewSurface('kiosk')}
+              >
                 Continue
               </button>
             </div>
           </div>
+          <p
+            key={tapFeedback ? `${tapFeedback.surface}-${tapFeedback.count}` : 'idle'}
+            className="preview-tap-readout mono"
+            data-tone={tapFeedback?.tone ?? 'idle'}
+            aria-live="polite"
+          >
+            {tapFeedback?.message ?? 'Tap either Continue button to test press contrast and target rules.'}
+          </p>
           <table className="token-table">
             <caption>Semantic token diff</caption>
             <tbody>

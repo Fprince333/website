@@ -116,13 +116,13 @@ export function answerLocally(question: string): AgentPayload {
       mode: 'preview',
       traces: [traces.caregiver, traces.designSystem],
       answer:
-        'On the Caregiver web application, the dedicated designer originally assigned left a week before kickoff. Will stepped in to fill that gap and built the visual and token foundation himself, alongside the frontend architecture. That is specific to Caregiver. It is not a claim that he directed visual design on older work.',
+        'On the Caregiver web application, Will stepped in after the assigned designer departed unexpectedly and built the visual and token foundation himself alongside the React frontend architecture. That was specific to Caregiver rather than a claim of visual design direction on older work.',
       card: {
         kind: 'caregiver',
         title: 'Caregiver app foundation',
         rows: [
-          { label: 'Gap', value: 'Designer left a week before kickoff' },
-          { label: 'Will’s role', value: 'Visual and token foundation, plus frontend architecture' },
+          { label: 'Kickoff gap', value: 'Dedicated designer left 1 week before kickoff' },
+          { label: 'Deliverables', value: 'Visual & token foundation + React architecture' },
           { label: 'Case study', value: 'Open the Caregiver write-up', href: '/work/caregiver-app-foundation/' },
         ],
       },
@@ -134,14 +134,14 @@ export function answerLocally(question: string): AgentPayload {
       mode: 'preview',
       traces: [traces.figma, traces.designSystem],
       answer:
-        'Will built a Figma-to-code sync pipeline that diffed the published Figma library against the repo and opened drift PRs. That work produced 27 sync PRs, and single syncs flagged 54 and 89 changed components. In July 2026 he retired the pipeline in favor of Figma Code Connect mappings for 19 components, an agent skill for Figma change triage, repo agent docs, and custom lint checks that enforce style and token boundaries.',
+        'Will first built an automated Figma-to-code pipeline that diffed the published Figma library against the repo and opened drift PRs. When bulk library shifts made diff-driven PRs too noisy, he retired the pipeline in July 2026 and moved to Figma Code Connect, the figma-change-triage agent skill, repo agent docs, and custom lint checks enforcing style and token boundaries.',
       card: {
         kind: 'figma-agents',
         title: 'Figma to React path',
         rows: [
-          { label: 'Earlier pipeline', value: '27 sync PRs; syncs flagged 54 and 89 components' },
-          { label: 'Current mapping', value: '19 Figma Code Connect component mappings' },
-          { label: 'Case study', value: 'Open the Figma and agents write-up', href: '/work/figma-code-connect-agents/' },
+          { label: 'Retired pipeline', value: '27 sync PRs (54 & 89 components in single syncs)' },
+          { label: 'Active mapping', value: '19 Figma Code Connect component mappings' },
+          { label: 'Case study', value: 'Open the Figma & agents write-up', href: '/work/figma-code-connect-agents/' },
         ],
       },
     };
@@ -152,14 +152,14 @@ export function answerLocally(question: string): AgentPayload {
       mode: 'preview',
       traces: [traces.figma, traces.designSystem],
       answer:
-        'Will directs agents as part of the design-to-code workflow. After retiring the drift-sync pipeline in July 2026, the production path is Figma Code Connect, an agent skill for Figma change triage, repo agent docs, and custom lint checks for style and token boundaries. He still writes and reviews code daily, and the work runs across tools like Figma, GitHub, and Jira.',
+        'Will directs agents across tools like Figma, GitHub, and Jira while continuing to write and review code daily. After retiring the drift-sync pipeline in July 2026, agents triage Figma changes against Code Connect mappings and repo guidelines while lint rules enforce semantic token boundaries.',
       card: {
         kind: 'figma-agents',
         title: 'Agent workflow',
         rows: [
           { label: 'Triage skill', value: 'figma-change-triage' },
-          { label: 'Guardrails', value: 'Repo agent docs and token-boundary lint checks' },
-          { label: 'Human role', value: 'Will writes and reviews code daily' },
+          { label: 'Guardrails', value: 'Repo agent docs & token-boundary lint' },
+          { label: 'Case study', value: 'Open the Figma & agents write-up', href: '/work/figma-code-connect-agents/' },
         ],
       },
     };
@@ -170,18 +170,26 @@ export function answerLocally(question: string): AgentPayload {
       mode: 'preview',
       traces: [traces.designSystem, traces.figma, traces.career],
       answer:
-        'Will is a frontend architecture and design systems engineer with 15+ years in React, React Native, and frontend platforms, based in Greenwich, CT and working remote in the US. In his current role he took over leadership of a shared cross-platform design system used by web, mobile, and kiosk products, and he still writes and reviews code daily. The Staff-level case is the combination of that system leadership, the Figma-to-code path he built and then replaced with Code Connect and agent triage, and the Caregiver foundation he built when the design seat was empty a week before kickoff.',
+        'Will brings 15+ years in frontend engineering across React, React Native, and platform architecture, working remote in the US from Greenwich, CT. He writes and reviews code daily while leading a shared cross-platform design system, evolving Figma-to-code agent workflows, and stepping up on product foundations when teams hit a kickoff gap.',
       card: {
         kind: 'role-fit',
         title: 'Role-fit breakdown',
         rows: [
           {
-            label: 'Design systems',
-            value: 'Took over leadership of the shared cross-platform system',
+            label: 'Design system',
+            value: '262 Storybook stories across 9 consuming packages',
             href: '/work/cross-platform-design-system/',
           },
-          { label: 'Platform', value: 'React, React Native, web, mobile, and kiosk' },
-          { label: 'Applied agents', value: 'Code Connect, triage skill, and token-boundary lint' },
+          {
+            label: 'Design-to-code',
+            value: '19 Code Connect mappings, agent triage & token lint',
+            href: '/work/figma-code-connect-agents/',
+          },
+          {
+            label: 'Product foundation',
+            value: 'Caregiver visual, token & React architecture',
+            href: '/work/caregiver-app-foundation/',
+          },
         ],
       },
     };
@@ -191,12 +199,12 @@ export function answerLocally(question: string): AgentPayload {
     mode: 'preview',
     traces: [traces.career, traces.designSystem],
     answer:
-      'Will Smith is a frontend architecture and design systems engineer in Greenwich, CT, working remote in the US, with 15+ years in React, React Native, and frontend platforms. In his current role he writes and reviews code daily and leads the shared cross-platform design system he took over. Earlier he was a Senior Software Engineer at Resolute Digital in 2021 and a Senior Technical Producer at Weber Shandwick from April 2019 to 2021.',
+      'Will Smith is a frontend architecture and design systems engineer in Greenwich, CT (remote US) with 15+ years across React, React Native, and frontend platforms. He currently writes and reviews code daily while leading a shared cross-platform design system and design-to-code workflows.',
     card: {
       kind: 'career',
       title: 'Career timeline',
       rows: [
-        { label: 'Present', value: 'Connected Health Platform — design systems and frontend architecture' },
+        { label: 'Present', value: 'Connected Health Platform — Frontend Architecture & Design Systems Lead' },
         { label: '2021', value: 'Resolute Digital — lead developer on seafoodfrommaine.com' },
         { label: '2019–2021', value: 'Weber Shandwick — Mars.com, Cheez-It, corporate site' },
       ],

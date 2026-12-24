@@ -20,9 +20,9 @@ export const positioning =
 export const intro =
   'I have 15+ years in frontend engineering and I am based in Greenwich, CT. I build design systems, cross-platform UI architecture, and design-to-code workflows—writing and reviewing code every day while partnering closely with product designers.';
 
-export type CaseHighlight = {
-  label: string;
-  value: string;
+export type CaseApproachItem = {
+  title: string;
+  body: string;
 };
 
 export type CaseStudy = {
@@ -33,107 +33,90 @@ export type CaseStudy = {
   summary: string;
   role: string;
   stack: string[];
-  highlights: CaseHighlight[];
   context: string[];
-  approach: string[];
-  outcomes: string[];
+  approach: CaseApproachItem[];
 };
 
 export const caseStudies: CaseStudy[] = [
   {
     slug: 'cross-platform-design-system',
-    eyebrow: '01 // DESIGN SYSTEM',
+    eyebrow: 'DESIGN SYSTEM',
     cardMetric: '262 stories · 9 packages',
     title: 'Cross-Platform Design System',
     summary:
-      'Took over leadership of a shared React and React Native component library and token architecture powering web, mobile, and connected kiosk products (262 Storybook stories across 9 consuming packages). Originally started by earlier teammates, with fellow engineers continuing to maintain and contribute alongside him.',
+      'Shared React and React Native component library and token architecture powering web, mobile, and connected kiosk products. Started by earlier teammates; I took over leadership and continue maintaining it alongside fellow engineers.',
     role: 'Frontend Architecture & Design Systems Lead',
     stack: ['React', 'React Native', 'Storybook', 'Design tokens'],
-    highlights: [
-      { label: 'Public catalog', value: '262 Storybook stories' },
-      { label: 'Adoption', value: '9 consuming packages' },
-      { label: 'Surfaces', value: 'Web, mobile & kiosk' },
-      { label: 'Stewardship', value: 'Started by earlier teammates; led by Will; maintained with fellow engineers' },
-    ],
     context: [
-      'The product suite spans web, mobile, and connected kiosk experiences that need one shared interface language. Earlier teammates originally started the shared React and React Native design system. Will took over leadership of that system, and fellow engineers continue to maintain and contribute to it.',
-      'Will writes and reviews code on this system every day. The work is frontend architecture: component contracts, token boundaries, and the path from design decisions into the packages product teams consume.',
+      'Shipping one interface language across browser apps, native mobile clients, and touch-first kiosk hardware means library changes carry real downstream blast radius. I write and review code on this system every day, focusing on component APIs, semantic token boundaries, and safe adoption across product teams.',
     ],
     approach: [
-      'Lead the shared library as a cross-platform system, not a web-only kit. The same component and token decisions have to hold on React web, React Native, and connected kiosk surfaces.',
-      'Keep the public contract in Storybook. The library currently carries 262 Storybook stories, which is the verified catalog of states and variants the consuming teams can inspect.',
-      'Treat consumption as the architecture test. Nine packages across web, mobile, and kiosk products consume the system, so a token or component change has to stay coherent outside the library repo.',
-      'Share ownership in the open. Leadership sits with Will after the handoff from the teammates who started it, and fellow engineers continue to maintain and contribute.',
-    ],
-    outcomes: [
-      'The shared system covers web, mobile, and connected kiosk products.',
-      '262 Storybook stories document the library.',
-      '9 consuming packages use the system.',
-      'Shared stewardship: started by earlier teammates, led by Will, and maintained alongside fellow engineers.',
+      {
+        title: 'Cross-platform contracts by default',
+        body: 'Primitives and token boundaries are designed to hold across React web, React Native, and connected kiosk hardware rather than treating mobile or hardware as afterthoughts.',
+      },
+      {
+        title: 'Storybook as the public contract',
+        body: 'Consuming teams inspect component states, accessibility behavior, and edge cases in Storybook before pulling library updates into production packages.',
+      },
+      {
+        title: 'Downstream consumption as the test',
+        body: 'Token adjustments and component API changes are evaluated by how cleanly multiple product teams can absorb them outside the library repository.',
+      },
     ],
   },
   {
     slug: 'figma-code-connect-agents',
-    eyebrow: '02 // DESIGN-TO-CODE & AGENTS',
-    cardMetric: '27 sync PRs → 19 Code Connect mappings',
+    eyebrow: 'DESIGN-TO-CODE & AGENTS',
+    cardMetric: '27 sync PRs → 19 Code Connect',
     title: 'Figma Drift Detection → Code Connect & Agent Triage',
     summary:
-      'Built an automated Figma-to-code sync pipeline that diffed the published Figma library against the repo and opened drift PRs (27 sync PRs; single syncs flagged 54 and 89 changed components), then retired it in July 2026 in favor of Figma Code Connect mappings (19 component mappings), an agent skill for Figma change triage, repo agent docs, and custom lint rules enforcing style and token boundaries.',
-    role: 'Design-to-code tooling and agent workflows',
+      'Built an automated Figma-to-code drift pipeline, then replaced it with Figma Code Connect, an agent triage skill, repo agent docs, and custom lint rules enforcing style and token boundaries.',
+    role: 'Design-to-code tooling & agent workflows',
     stack: ['Figma', 'Figma Code Connect', 'GitHub', 'Jira', 'Custom lint'],
-    highlights: [
-      { label: 'Retired pipeline', value: '27 sync PRs (54 & 89 components in single syncs)' },
-      { label: 'Transitioned', value: 'Retired July 2026' },
-      { label: 'Code Connect', value: '19 component mappings' },
-      { label: 'Guardrails', value: 'figma-change-triage skill, repo agent docs & custom lint' },
-    ],
     context: [
-      'The shared library and the published Figma library can drift. Will built an automated Figma-to-code sync pipeline that diffed the published Figma library against the repo and opened drift pull requests when the two disagreed.',
-      'That pipeline did its job, and it also showed the cost of treating every visual delta as a sync event. In July 2026 Will retired the pipeline and replaced it with a tighter path: Code Connect mappings, an agent skill, repo agent docs, and lint checks.',
+      'Shared component libraries and published Figma files drift quickly when design iterations move faster than manual reviews. Automated library diffs surfaced that divergence reliably, but turning every visual delta into a bulk sync pull request created review fatigue whenever upstream libraries shifted in batches.',
     ],
     approach: [
-      'Build the sync pipeline first. It compared the published Figma library with the implementation and opened pull requests for the drift it found. The pipeline produced 27 sync PRs. Single syncs flagged 54 and 89 changed components.',
-      'Retire the pipeline in July 2026. The replacement is Figma Code Connect, with 19 component mappings that bind design components to the code components teams actually ship.',
-      'Direct agents against that mapping. The figma-change-triage agent skill reads a Figma change and checks whether the code path, token boundary, and mapping still hold. Repo agent docs give those agents the same constraints a reviewer would use.',
-      'Enforce the boundary in the repo. Custom lint checks flag style and token violations so a raw value cannot quietly replace a semantic token. The workflow runs across tools like Figma, GitHub, and Jira, and Will still writes and reviews the code.',
-    ],
-    outcomes: [
-      '27 sync PRs came out of the automated drift pipeline.',
-      'Single syncs flagged 54 and 89 changed components.',
-      'The pipeline was retired in July 2026.',
-      'The current path is 19 Figma Code Connect mappings, the figma-change-triage agent skill, repo agent docs, and custom lint checks for style and token boundaries.',
+      {
+        title: 'Retire bulk syncs for explicit bindings',
+        body: 'Moving to Figma Code Connect shifted the workflow from periodic diff chasing to direct links between published Figma components and the production code teams ship.',
+      },
+      {
+        title: 'Direct agents with reviewer-grade constraints',
+        body: 'When a Figma change lands, I direct agents using the figma-change-triage skill and repo agent docs so they verify mappings, token boundaries, and parity across Figma, GitHub, and Jira.',
+      },
+      {
+        title: 'Enforce token boundaries in CI',
+        body: 'Custom lint checks flag raw style and color values automatically so semantic tokens cannot be bypassed quietly during fast iteration, while I continue writing and reviewing code daily.',
+      },
     ],
   },
   {
     slug: 'caregiver-app-foundation',
-    eyebrow: '03 // PRODUCT FOUNDATION',
-    cardMetric: 'Visual & token foundation + React architecture',
+    eyebrow: 'PRODUCT FOUNDATION',
+    cardMetric: 'Designer left 1 week before kickoff',
     title: 'Caregiver App Visual & Token Foundation',
     summary:
-      'Stepped in to build the visual and token foundation for a caregiver web application alongside its frontend architecture after the dedicated designer left a week before kickoff.',
-    role: 'Frontend architecture, plus the visual and token foundation',
+      'Stepped in to author the visual language and semantic token system alongside the React web architecture so engineering could start from real design contracts.',
+    role: 'Frontend Architecture & Kickoff Foundation',
     stack: ['React', 'Design tokens', 'Visual foundation'],
-    highlights: [
-      { label: 'Kickoff context', value: 'Dedicated designer left 1 week before kickoff' },
-      { label: 'Visual & tokens', value: 'Built directly by Will to unblock kickoff' },
-      { label: 'Frontend', value: 'Caregiver React architecture' },
-      { label: 'Scope note', value: 'Specific to Caregiver — not older visual direction' },
-    ],
     context: [
-      'The caregiver application had a dedicated designer assigned to the project. That designer left a week before kickoff, which left the product without the visual and token foundation the build needed.',
-      'Will stepped in to fill that gap. He built the visual and token design foundation himself, alongside the frontend architecture. This is specific to the caregiver application. It is not a claim that he directed visual design on older work, and it is not a designer-first framing of his role.',
+      'When the assigned designer departed unexpectedly right before build kickoff, the caregiver web application lacked the visual rules and token contracts needed to begin implementation cleanly. Rather than stall or hardcode throwaway screens, I stepped in to build the foundation alongside the frontend architecture.',
     ],
     approach: [
-      'Cover the empty design seat without pretending the original plan held. The assigned designer was gone a week before kickoff, so the foundation had to be built in time for the frontend work to start from real tokens and visual rules.',
-      'Build the visual foundation and the token foundation together. Color, type, and component decisions needed names and boundaries the implementation could consume, not a one-off screen pass.',
-      'Keep the architecture work in the same pass. Will’s role on Caregiver is frontend architecture plus the visual and token foundation he built when the design seat was empty.',
-      'Keep the scope honest. He writes and reviews code daily in his current role. Caregiver is the project where he also built the visual and token foundation because the assigned designer left before kickoff.',
-    ],
-    outcomes: [
-      'The dedicated designer left a week before kickoff.',
-      'Will built the visual and token design foundation for the caregiver app himself.',
-      'He did that alongside the frontend architecture for the app.',
-      'The Caregiver foundation is a specific response to that gap, not a general claim about visual design ownership.',
+      {
+        title: 'Start from systems, not static screens',
+        body: 'Defining typography, color roles, spacing, and surface contracts upfront gave the codebase reusable primitives instead of ad-hoc CSS overrides.',
+      },
+      {
+        title: 'Co-design tokens with React architecture',
+        body: 'Authoring the semantic tokens and application components in the same pass kept naming, prop APIs, and state styling aligned from day one.',
+      },
+      {
+        title: 'Keep scope grounded in engineering',
+        body: 'My day-to-day work remains frontend architecture—writing and reviewing code daily—stepping into visual foundations here specifically to unblock the kickoff gap.',
+      },
     ],
   },
 ];
@@ -156,7 +139,7 @@ export const experience: ExperienceItem[] = [
     role: 'Senior Software Engineer / Frontend Architecture & Design Systems Lead',
     period: 'Present',
     current: true,
-    body: 'Writes and reviews code daily. Leads the shared React and React Native design system, design-to-code tooling, and agent workflows across tools like Figma, GitHub, and Jira.',
+    body: 'Write and review code daily. Lead the shared React and React Native design system, design-to-code tooling, and agent workflows across Figma, GitHub, and Jira.',
   },
   {
     org: 'Resolute Digital (Weber Shandwick)',
