@@ -87,15 +87,40 @@ const GEMINI_RESPONSE_SCHEMA = {
   required: ['traces', 'answer', 'card', 'followUps'],
 };
 
-function json(status: number, body: unknown) {
+function env(name: string) {
+  return (process.env[name] || '').trim();
+}
+
+function json(status: number, body: unknown, extraHeaders: Record<string, string> = {}) {
   return {
     statusCode: status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
+      ...extraHeaders,
     },
     body: JSON.stringify(body),
   };
+}
+
+class ProviderHttpError extends Error {
+  status: number;
+  code: string;
+
+  constructor(provider: string, status: number, code = '') {
+    super(`${provider} request failed (${status}${code ? `: ${code}` : ''})`);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function readProviderErrorCode(response: Response): Promise<string> {
+  try {
+    const data = (await response.json()) as { error?: { code?: string; type?: string } };
+    return data?.error?.code || data?.error?.type || '';
+  } catch {
+    return '';
+  }
 }
 
 function clientIp(headers: Record<string, string | undefined> = {}) {
@@ -116,10 +141,10 @@ function rateLimited(ip: string) {
 }
 
 function configuredProvider() {
-  if (process.env.OPENAI_API_KEY) return 'openai' as const;
-  if (process.env.ANTHROPIC_API_KEY) return 'anthropic' as const;
-  if (process.env.GEMINI_API_KEY) return 'gemini' as const;
-  if (process.env.XAI_API_KEY) return 'xai' as const;
+  if (env('OPENAI_API_KEY')) return 'openai' as const;
+  if (env('ANTHROPIC_API_KEY')) return 'anthropic' as const;
+  if (env('GEMINI_API_KEY')) return 'gemini' as const;
+  if (env('XAI_API_KEY')) return 'xai' as const;
   return null;
 }
 
@@ -185,15 +210,17 @@ function parseModelJson(text: string): Omit<AgentPayload, 'mode'> | null {
   if (start < 0 || end <= start) return null;
   try {
     const parsed = JSON.parse(text.slice(start, end + 1)) as Partial<Omit<AgentPayload, 'mode'>>;
-    if (!parsed || typeof parsed.answer !== 'string' || !parsed.answer.trim() || !Array.isArray(parsed.traces)) {
+    if (!parsed || typeof parsed.answer !== 'string' || !parsed.answer.trim()) {
       return null;
     }
-    const traces = parsed.traces
-      .filter(
-        (t): t is AgentPayload['traces'][number] =>
-          Boolean(t && typeof t.id === 'string' && typeof t.label === 'string' && typeof t.detail === 'string'),
-      )
-      .slice(0, 6);
+    const traces = Array.isArray(parsed.traces)
+      ? parsed.traces
+          .filter(
+            (t): t is AgentPayload['traces'][number] =>
+              Boolean(t && typeof t.id === 'string' && typeof t.label === 'string' && typeof t.detail === 'string'),
+          )
+          .slice(0, 6)
+      : [];
 
     let card: AgentPayload['card'] = null;
     if (
@@ -241,17 +268,19 @@ async function askOpenAI(question: string, history: AgentHistoryTurn[]) {
     method: 'POST',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: {
-      authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+      authorization: `Bearer ${env('OPENAI_API_KEY')}`,
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL || 'gpt-4.1-mini',
+      model: env('OPENAI_MODEL') || 'gpt-4.1-mini',
       temperature: 0.2,
       response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: systemPrompt() }, ...buildMessages(question, history)],
     }),
   });
-  if (!response.ok) throw new Error('OpenAI request failed');
+  if (!response.ok) {
+    throw new ProviderHttpError('openai', response.status, await readProviderErrorCode(response));
+  }
   const data = (await response.json()) as { choices?: { message?: { content?: string } }[] };
   return data.choices?.[0]?.message?.content || '';
 }
@@ -261,19 +290,21 @@ async function askAnthropic(question: string, history: AgentHistoryTurn[]) {
     method: 'POST',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: {
-      'x-api-key': process.env.ANTHROPIC_API_KEY || '',
+      'x-api-key': env('ANTHROPIC_API_KEY'),
       'anthropic-version': '2023-06-01',
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model: process.env.ANTHROPIC_MODEL || 'claude-haiku-4-5',
+      model: env('ANTHROPIC_MODEL') || 'claude-haiku-4-5',
       max_tokens: 700,
       temperature: 0.2,
       system: systemPrompt(),
       messages: buildMessages(question, history),
     }),
   });
-  if (!response.ok) throw new Error('Anthropic request failed');
+  if (!response.ok) {
+    throw new ProviderHttpError('anthropic', response.status, await readProviderErrorCode(response));
+  }
   const data = (await response.json()) as { content?: { text?: string }[] };
   return data.content?.[0]?.text || '';
 }
@@ -291,11 +322,11 @@ async function askGemini(question: string, history: AgentHistoryTurn[]) {
     method: 'POST',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: {
-      'x-goog-api-key': process.env.GEMINI_API_KEY || '',
+      'x-goog-api-key': env('GEMINI_API_KEY'),
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model: process.env.GEMINI_MODEL || 'gemini-helium',
+      model: env('GEMINI_MODEL') || 'gemini-helium',
       store: false,
       system_instruction: systemPrompt(),
       input: inputSteps,
@@ -309,7 +340,9 @@ async function askGemini(question: string, history: AgentHistoryTurn[]) {
       },
     }),
   });
-  if (!response.ok) throw new Error('Gemini request failed');
+  if (!response.ok) {
+    throw new ProviderHttpError('gemini', response.status, await readProviderErrorCode(response));
+  }
   const data = (await response.json()) as {
     steps?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }>;
   };
@@ -331,16 +364,18 @@ async function askXai(question: string, history: AgentHistoryTurn[]) {
     method: 'POST',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: {
-      authorization: `Bearer ${process.env.XAI_API_KEY}`,
+      authorization: `Bearer ${env('XAI_API_KEY')}`,
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model: process.env.XAI_MODEL || 'grok-3-mini',
+      model: env('XAI_MODEL') || 'grok-3-mini',
       temperature: 0.2,
       messages: [{ role: 'system', content: systemPrompt() }, ...buildMessages(question, history)],
     }),
   });
-  if (!response.ok) throw new Error('xAI request failed');
+  if (!response.ok) {
+    throw new ProviderHttpError('xai', response.status, await readProviderErrorCode(response));
+  }
   const data = (await response.json()) as { choices?: { message?: { content?: string } }[] };
   return data.choices?.[0]?.message?.content || '';
 }
@@ -369,7 +404,7 @@ export async function handler(event: NetlifyEvent) {
 
   const provider = configuredProvider();
   if (!provider) {
-    return json(200, answerLocally(question, history));
+    return json(200, answerLocally(question, history), { 'x-agent-source': 'preview:no-key' });
   }
 
   try {
@@ -383,11 +418,17 @@ export async function handler(event: NetlifyEvent) {
             : await askXai(question, history);
     const parsed = parseModelJson(raw);
     if (!parsed) {
+      console.error(`[ask-agent] ${provider} returned non-conforming JSON`);
       const fallback = answerLocally(question, history);
-      return json(200, { ...fallback, mode: 'preview' });
+      return json(200, { ...fallback, mode: 'preview' }, { 'x-agent-source': `preview:${provider}-invalid-json` });
     }
-    return json(200, { ...parsed, mode: 'live' });
-  } catch {
-    return json(200, answerLocally(question, history));
+    return json(200, { ...parsed, mode: 'live' }, { 'x-agent-source': `live:${provider}` });
+  } catch (error) {
+    const reason =
+      error instanceof ProviderHttpError
+        ? `${provider}-${error.status}${error.code ? `-${error.code}` : ''}`
+        : `${provider}-error`;
+    console.error(`[ask-agent] fallback (${reason}):`, error instanceof Error ? error.message : 'unknown');
+    return json(200, answerLocally(question, history), { 'x-agent-source': `preview:${reason}` });
   }
 }
