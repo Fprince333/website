@@ -10,7 +10,7 @@ import {
   setGameAudioSessionActive,
   setSoundEnabled,
   setTrenchEngineActive,
-  stopTrenchVoices,
+  stopAllTrenchAudio,
   unlockAudio,
 } from '@src/lib/soundEngine';
 
@@ -1025,8 +1025,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     };
 
     const finish = (result: 'won' | 'lost') => {
-      setTrenchEngineActive(false);
-      stopTrenchVoices();
+      stopAllTrenchAudio(0.12);
       modeRef.current = result;
       setMode(result);
       const game = gameRef.current;
@@ -1109,20 +1108,21 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         }
       }
 
-      if (game.distance <= 6000 && !game.saidGunsStopped && game.torpedo <= 0) {
+      if (game.distance <= 6500 && !game.saidGunsStopped && game.torpedo <= 0) {
         game.saidGunsStopped = true;
         playSound('gunsStopped');
       }
 
+      if (game.distance <= 4400 && !game.saidUseForce && game.torpedo <= 0) {
+        game.saidUseForce = true;
+        playSound('useForce');
+      }
+
       if (game.distance <= 2500 && game.torpedo <= 0) {
-        if (!game.saidUseForce) {
-          game.saidUseForce = true;
-          playSound('useForce');
-        }
         game.lockBeep -= dt;
         if (game.lockBeep <= 0) {
           playSound('lock');
-          game.lockBeep = game.distance < 1200 ? 0.42 : 0.7;
+          game.lockBeep = game.distance < 1200 ? 0.65 : 0.95;
         }
       }
 
@@ -1228,8 +1228,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && modeRef.current !== 'ambient') {
-        setTrenchEngineActive(false);
-        stopTrenchVoices();
+        stopAllTrenchAudio(0.1);
         setGameAudioSessionActive(false);
         modeRef.current = 'ambient';
         setMode('ambient');
@@ -1354,8 +1353,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
     return () => {
       running = false;
-      setTrenchEngineActive(false);
-      stopTrenchVoices();
+      stopAllTrenchAudio(0.08);
       syncLoopRef.current = null;
       if (frame) cancelAnimationFrame(frame);
       resizeObserver.disconnect();
@@ -1398,8 +1396,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     playSound('trenchLaunch');
   };
   const exit = () => {
-    setTrenchEngineActive(false);
-    stopTrenchVoices();
+    stopAllTrenchAudio(0.1);
     setGameAudioSessionActive(false);
     modeRef.current = 'ambient';
     setMode('ambient');

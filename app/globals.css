@@ -643,15 +643,14 @@ body.trench-locked {
 
 .trench-briefing .hud-panel-body {
   display: grid;
-  align-content: center;
+  align-content: start;
   justify-items: start;
-  gap: 1.25rem;
-  width: min(100%, 38rem);
-  margin-inline: auto;
+  gap: 1.35rem;
 }
 
 .trench-briefing .trench-legend {
-  gap: 0.95rem;
+  width: min(100%, 38rem);
+  gap: 1.05rem;
 }
 
 .trench-legend {
@@ -665,15 +664,16 @@ body.trench-locked {
 .trench-legend li {
   display: grid;
   grid-template-columns: 1.6rem 1fr;
-  gap: 0.65rem;
+  gap: 0.75rem;
   align-items: start;
   color: var(--ink-muted);
   font-size: 0.95rem;
-  line-height: 1.35;
+  line-height: 1.45;
 }
 
 .trench-legend strong {
   display: block;
+  margin-bottom: 0.16rem;
   color: var(--ink);
   font-weight: 600;
 }

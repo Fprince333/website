@@ -87,6 +87,7 @@ let engineSource: AudioBufferSourceNode | null = null;
 let engineGain: GainNode | null = null;
 let activeVoiceSource: AudioBufferSourceNode | null = null;
 let activeVoiceGain: GainNode | null = null;
+const activeTrenchSfx = new Set<{ source: AudioBufferSourceNode; gain: GainNode }>();
 
 function getSilentCarrierUrl() {
   if (silentCarrierUrl) return silentCarrierUrl;
@@ -150,12 +151,7 @@ function getCarrierElement() {
   return unlockAudioEl;
 }
 
-function stopEngineNode(fadeSec = 0.16) {
-  const source = engineSource;
-  const gain = engineGain;
-  engineSource = null;
-  engineGain = null;
-  if (!source) return;
+function fadeOutAndStop(source: AudioBufferSourceNode, gain: GainNode | null, fadeSec: number) {
   try {
     const ctx = source.context;
     if (gain && fadeSec > 0 && ctx.state === 'running') {
@@ -170,6 +166,15 @@ function stopEngineNode(fadeSec = 0.16) {
   } catch {
     // Ignore already-stopped source
   }
+}
+
+function stopEngineNode(fadeSec = 0.16) {
+  const source = engineSource;
+  const gain = engineGain;
+  engineSource = null;
+  engineGain = null;
+  if (!source) return;
+  fadeOutAndStop(source, gain, fadeSec);
 }
 
 function startEngineNode() {
@@ -216,20 +221,21 @@ export function stopTrenchVoices() {
   activeVoiceSource = null;
   activeVoiceGain = null;
   if (!source) return;
-  try {
-    const ctx = source.context;
-    if (gain && ctx.state === 'running') {
-      const now = ctx.currentTime;
-      gain.gain.cancelScheduledValues(now);
-      gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
-      source.stop(now + 0.1);
-    } else {
-      source.stop();
-    }
-  } catch {
-    // Ignore already-stopped source
+  fadeOutAndStop(source, gain, 0.08);
+}
+
+export function stopTrenchSfx(fadeSec = 0.08) {
+  for (const entry of activeTrenchSfx) {
+    fadeOutAndStop(entry.source, entry.gain, fadeSec);
   }
+  activeTrenchSfx.clear();
+}
+
+export function stopAllTrenchAudio(fadeSec = 0.12) {
+  engineWanted = false;
+  stopEngineNode(fadeSec);
+  stopTrenchVoices();
+  stopTrenchSfx(fadeSec);
 }
 
 export function setTrenchEngineActive(active: boolean) {
@@ -249,6 +255,7 @@ function bindVisibilityGuard() {
     if (document.visibilityState === 'hidden') {
       stopEngineNode(0.05);
       stopTrenchVoices();
+      stopTrenchSfx(0.05);
       unlockAudioEl?.pause();
       mediaSessionPrimed = false;
       mediaSessionPriming = false;
@@ -392,9 +399,7 @@ export function setGameAudioSessionActive(active: boolean) {
   gameAudioActive = active;
   if (typeof window === 'undefined') return;
   if (!active || !enabled) {
-    engineWanted = false;
-    stopEngineNode(0.18);
-    stopTrenchVoices();
+    stopAllTrenchAudio(0.14);
     if (unlockAudioEl) {
       unlockAudioEl.loop = false;
       unlockAudioEl.pause();
@@ -492,13 +497,14 @@ type SamplePlayOptions = {
   volume?: number;
   playbackRate?: number;
   voiceChannel?: boolean;
+  trenchSfx?: boolean;
 };
 
 function playSampleBuffer(name: SampleName, options: SamplePlayOptions = {}): boolean {
   const ctx = getContext();
   const buffer = ctx ? buffers[name] : undefined;
   if (!ctx || !buffer) return false;
-  const { reverse = false, volume = 0.6, playbackRate = 1, voiceChannel = false } = options;
+  const { reverse = false, volume = 0.6, playbackRate = 1, voiceChannel = false, trenchSfx = false } = options;
 
   const startBuffer = () => {
     if (!enabled || !buffer) return;
@@ -519,11 +525,16 @@ function playSampleBuffer(name: SampleName, options: SamplePlayOptions = {}): bo
     }
     source.connect(gain);
     gain.connect(getMasterBus(ctx));
+    const entry = trenchSfx ? { source, gain } : null;
+    if (entry) activeTrenchSfx.add(entry);
     if (voiceChannel) {
       activeVoiceSource = source;
       activeVoiceGain = gain;
+    }
+    if (voiceChannel || entry) {
       source.onended = () => {
-        if (activeVoiceSource === source) {
+        if (entry) activeTrenchSfx.delete(entry);
+        if (voiceChannel && activeVoiceSource === source) {
           activeVoiceSource = null;
           activeVoiceGain = null;
         }
@@ -561,6 +572,7 @@ export async function setSoundEnabled(next: boolean) {
   if (!next) {
     stopEngineNode(0.12);
     stopTrenchVoices();
+    stopTrenchSfx(0.08);
     if (unlockAudioEl) {
       unlockAudioEl.loop = false;
       unlockAudioEl.pause();
@@ -657,23 +669,28 @@ export function playSound(name: SoundName) {
   // Trench Run authentic SFX with instant synth fallback if a sample is still decoding
   if (name === 'laser') {
     const jitter = 0.96 + Math.random() * 0.08;
-    if (playSampleBuffer('trenchLaser', { volume: 0.52, playbackRate: jitter })) return;
+    if (playSampleBuffer('trenchLaser', { volume: 0.52, playbackRate: jitter, trenchSfx: true })) return;
   } else if (name === 'torpedo') {
-    if (playSampleBuffer('trenchTorpedo', { volume: 0.78 })) return;
+    stopTrenchVoices();
+    stopTrenchSfx(0.06);
+    if (playSampleBuffer('trenchTorpedo', { volume: 0.78, trenchSfx: true })) return;
   } else if (name === 'boom') {
     const jitter = 0.95 + Math.random() * 0.1;
-    if (playSampleBuffer('trenchBoom', { volume: 0.72, playbackRate: jitter })) return;
+    if (playSampleBuffer('trenchBoom', { volume: 0.72, playbackRate: jitter, trenchSfx: true })) return;
   } else if (name === 'detonate') {
-    if (playSampleBuffer('trenchDetonate', { volume: 0.85 })) return;
+    setTrenchEngineActive(false);
+    stopTrenchVoices();
+    stopTrenchSfx(0.06);
+    if (playSampleBuffer('trenchDetonate', { volume: 0.85, trenchSfx: true })) return;
   } else if (name === 'hit') {
     const sample: TrenchSampleName = hitVariantIndex % 2 === 0 ? 'trenchHit' : 'trenchHit2';
     hitVariantIndex += 1;
-    if (playSampleBuffer(sample, { volume: 0.72 })) return;
+    if (playSampleBuffer(sample, { volume: 0.72, trenchSfx: true })) return;
   } else if (name === 'r2Hit') {
-    if (playSampleBuffer('trenchR2Hit', { volume: 0.66 })) return;
+    if (playSampleBuffer('trenchR2Hit', { volume: 0.66, trenchSfx: true })) return;
     return;
   } else if (name === 'lock') {
-    if (playSampleBuffer('trenchLock', { volume: 0.42 })) return;
+    if (playSampleBuffer('trenchLock', { volume: 0.42, trenchSfx: true })) return;
   } else if (name === 'trenchLaunch') {
     if (!playSampleBuffer('trenchLaunch', { volume: 0.78, voiceChannel: true })) {
       playSample('deploy');
