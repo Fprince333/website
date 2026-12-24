@@ -6,8 +6,11 @@ import {
   hydrateSoundPreference,
   isSoundEnabled,
   playSound,
+  preloadTrenchSamples,
   setGameAudioSessionActive,
   setSoundEnabled,
+  setTrenchEngineActive,
+  stopTrenchVoices,
   unlockAudio,
 } from '@src/lib/soundEngine';
 
@@ -44,6 +47,8 @@ type Game = {
   reticleKick: number;
   hitFlash: number;
   detonation: number;
+  saidGunsStopped: boolean;
+  saidUseForce: boolean;
 };
 
 const AIM_Z = 0.42;
@@ -73,6 +78,8 @@ function createGame(): Game {
     reticleKick: 0,
     hitFlash: 0,
     detonation: 0,
+    saidGunsStopped: false,
+    saidUseForce: false,
   };
 }
 
@@ -1018,6 +1025,8 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     };
 
     const finish = (result: 'won' | 'lost') => {
+      setTrenchEngineActive(false);
+      stopTrenchVoices();
       modeRef.current = result;
       setMode(result);
       const game = gameRef.current;
@@ -1028,7 +1037,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         hits: game.hits,
         time: (performance.now() - game.startedAt) / 1000,
       });
-      if (result === 'lost') playSound('hit');
+      if (result === 'lost') playSound('trenchFail');
     };
 
     const update = (dt: number) => {
@@ -1091,6 +1100,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
             game.invuln = 1.25;
             game.flash = 0.35;
             playSound('hit');
+            if (game.shields === 1) playSound('r2Hit');
             if (game.shields <= 0) {
               finish('lost');
               return;
@@ -1099,7 +1109,16 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
         }
       }
 
+      if (game.distance <= 6000 && !game.saidGunsStopped && game.torpedo <= 0) {
+        game.saidGunsStopped = true;
+        playSound('gunsStopped');
+      }
+
       if (game.distance <= 2500 && game.torpedo <= 0) {
+        if (!game.saidUseForce) {
+          game.saidUseForce = true;
+          playSound('useForce');
+        }
         game.lockBeep -= dt;
         if (game.lockBeep <= 0) {
           playSound('lock');
@@ -1209,6 +1228,9 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && modeRef.current !== 'ambient') {
+        setTrenchEngineActive(false);
+        stopTrenchVoices();
+        setGameAudioSessionActive(false);
         modeRef.current = 'ambient';
         setMode('ambient');
       }
@@ -1332,6 +1354,8 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
 
     return () => {
       running = false;
+      setTrenchEngineActive(false);
+      stopTrenchVoices();
       syncLoopRef.current = null;
       if (frame) cancelAnimationFrame(frame);
       resizeObserver.disconnect();
@@ -1355,6 +1379,7 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     preloadVictoryVideo();
     primeVictoryVideo();
     unlockAudio();
+    void preloadTrenchSamples();
     modeRef.current = 'briefing';
     setMode('briefing');
     window.dispatchEvent(new Event('lws-trench-briefing'));
@@ -1364,13 +1389,17 @@ export function TrenchRun({ children, identityHidden = false }: { children: Reac
     primeVictoryVideo();
     setGameAudioSessionActive(true);
     unlockAudio();
+    void preloadTrenchSamples();
     gameRef.current = createGame();
     flightBlendAt.current = performance.now();
     modeRef.current = 'playing';
     setMode('playing');
-    playSound('deploy');
+    setTrenchEngineActive(true);
+    playSound('trenchLaunch');
   };
   const exit = () => {
+    setTrenchEngineActive(false);
+    stopTrenchVoices();
     setGameAudioSessionActive(false);
     modeRef.current = 'ambient';
     setMode('ambient');

@@ -10,17 +10,22 @@ type SoundName =
   | 'typing'
   | 'laser'
   | 'hit'
+  | 'r2Hit'
   | 'lock'
   | 'torpedo'
   | 'boom'
   | 'detonate'
   | 'victory'
+  | 'trenchLaunch'
+  | 'gunsStopped'
+  | 'useForce'
+  | 'trenchFail'
   | 'ask'
   | 'information'
   | 'error'
   | 'warning';
 
-const SAMPLE_URLS = {
+const UI_SAMPLE_URLS = {
   click: '/static/sound/click.mp3',
   deploy: '/static/sound/deploy.mp3',
   typing: '/static/sound/typing.mp3',
@@ -30,6 +35,29 @@ const SAMPLE_URLS = {
   warning: '/static/sound/warning.mp3',
 } as const;
 
+const TRENCH_SAMPLE_URLS = {
+  trenchLaser: '/static/sound/trench/laser.mp3',
+  trenchTorpedo: '/static/sound/trench/torpedo.mp3',
+  trenchBoom: '/static/sound/trench/boom.mp3',
+  trenchDetonate: '/static/sound/trench/detonate.mp3',
+  trenchHit: '/static/sound/trench/hit.mp3',
+  trenchHit2: '/static/sound/trench/hit2.mp3',
+  trenchR2Hit: '/static/sound/trench/r2-hit.mp3',
+  trenchLock: '/static/sound/trench/lock.mp3',
+  trenchEngine: '/static/sound/trench/engine.mp3',
+  trenchLaunch: '/static/sound/trench/launch.mp3',
+  trenchGunsStopped: '/static/sound/trench/guns-stopped.mp3',
+  trenchUseForce: '/static/sound/trench/use-the-force.mp3',
+  trenchFail: '/static/sound/trench/fail.mp3',
+} as const;
+
+const SAMPLE_URLS = {
+  ...UI_SAMPLE_URLS,
+  ...TRENCH_SAMPLE_URLS,
+} as const;
+
+type UiSampleName = keyof typeof UI_SAMPLE_URLS;
+type TrenchSampleName = keyof typeof TRENCH_SAMPLE_URLS;
 type SampleName = keyof typeof SAMPLE_URLS;
 
 // 1-sample silent PCM WAV data URI used as fallback if Blob URLs are unavailable
@@ -39,6 +67,8 @@ const SILENT_WAV =
 const buffers: Partial<Record<SampleName, AudioBuffer>> = {};
 const reversedBuffers: Partial<Record<SampleName, AudioBuffer>> = {};
 let preloadStarted = false;
+let trenchPreloadStarted = false;
+let hitVariantIndex = 0;
 
 let context: AudioContext | null = null;
 let masterBus: GainNode | null = null;
@@ -51,6 +81,12 @@ let gameAudioActive = false;
 let visibilityBound = false;
 let enabled = true;
 let unlockArmed = false;
+
+let engineWanted = false;
+let engineSource: AudioBufferSourceNode | null = null;
+let engineGain: GainNode | null = null;
+let activeVoiceSource: AudioBufferSourceNode | null = null;
+let activeVoiceGain: GainNode | null = null;
 
 function getSilentCarrierUrl() {
   if (silentCarrierUrl) return silentCarrierUrl;
@@ -114,16 +150,111 @@ function getCarrierElement() {
   return unlockAudioEl;
 }
 
+function stopEngineNode(fadeSec = 0.16) {
+  const source = engineSource;
+  const gain = engineGain;
+  engineSource = null;
+  engineGain = null;
+  if (!source) return;
+  try {
+    const ctx = source.context;
+    if (gain && fadeSec > 0 && ctx.state === 'running') {
+      const now = ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + fadeSec);
+      source.stop(now + fadeSec + 0.02);
+    } else {
+      source.stop();
+    }
+  } catch {
+    // Ignore already-stopped source
+  }
+}
+
+function startEngineNode() {
+  if (!engineWanted || !enabled || engineSource) return;
+  const ctx = getContext();
+  const buffer = buffers.trenchEngine;
+  if (!ctx || !buffer) return;
+  const launch = () => {
+    if (!engineWanted || !enabled || engineSource || ctx.state !== 'running') return;
+    try {
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = buffer;
+      source.loop = true;
+      const now = ctx.currentTime;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.15, now + 0.28);
+      source.connect(gain);
+      gain.connect(getMasterBus(ctx));
+      source.onended = () => {
+        if (engineSource === source) {
+          engineSource = null;
+          engineGain = null;
+        }
+      };
+      source.start(now);
+      engineSource = source;
+      engineGain = gain;
+    } catch {
+      engineSource = null;
+      engineGain = null;
+    }
+  };
+  if (ctx.state === 'running') {
+    launch();
+  } else {
+    void ctx.resume().then(launch).catch(() => undefined);
+  }
+}
+
+export function stopTrenchVoices() {
+  const source = activeVoiceSource;
+  const gain = activeVoiceGain;
+  activeVoiceSource = null;
+  activeVoiceGain = null;
+  if (!source) return;
+  try {
+    const ctx = source.context;
+    if (gain && ctx.state === 'running') {
+      const now = ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+      source.stop(now + 0.1);
+    } else {
+      source.stop();
+    }
+  } catch {
+    // Ignore already-stopped source
+  }
+}
+
+export function setTrenchEngineActive(active: boolean) {
+  engineWanted = active;
+  if (!active || !enabled) {
+    stopEngineNode(0.18);
+    return;
+  }
+  void preloadTrenchSamples();
+  startEngineNode();
+}
+
 function bindVisibilityGuard() {
   if (typeof document === 'undefined' || visibilityBound) return;
   visibilityBound = true;
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
+      stopEngineNode(0.05);
+      stopTrenchVoices();
       unlockAudioEl?.pause();
       mediaSessionPrimed = false;
       mediaSessionPriming = false;
     } else if (gameAudioActive && enabled) {
       armAudioUnlock();
+      if (engineWanted) startEngineNode();
     }
   });
 }
@@ -134,6 +265,10 @@ function getContext() {
     context = null;
     masterBus = null;
     noiseBuffer = null;
+    engineSource = null;
+    engineGain = null;
+    activeVoiceSource = null;
+    activeVoiceGain = null;
   }
   if (!context) {
     const Ctor =
@@ -257,6 +392,9 @@ export function setGameAudioSessionActive(active: boolean) {
   gameAudioActive = active;
   if (typeof window === 'undefined') return;
   if (!active || !enabled) {
+    engineWanted = false;
+    stopEngineNode(0.18);
+    stopTrenchVoices();
     if (unlockAudioEl) {
       unlockAudioEl.loop = false;
       unlockAudioEl.pause();
@@ -266,6 +404,7 @@ export function setGameAudioSessionActive(active: boolean) {
   }
   setAudioSessionType('playback');
   primeMediaPlaybackSession();
+  void preloadTrenchSamples();
 }
 
 export function unlockAudio() {
@@ -299,21 +438,30 @@ function buildReversed(ctx: AudioContext, buffer: AudioBuffer) {
   return reversed;
 }
 
+async function decodeSample(ctx: AudioContext, name: SampleName) {
+  if (buffers[name]) return true;
+  const response = await fetch(SAMPLE_URLS[name]);
+  if (!response.ok) return false;
+  const data = await response.arrayBuffer();
+  const decoded = await ctx.decodeAudioData(data.slice(0));
+  buffers[name] = decoded;
+  if (name === 'deploy') {
+    reversedBuffers[name] = buildReversed(ctx, decoded);
+  }
+  if (name === 'trenchEngine' && engineWanted && enabled) {
+    startEngineNode();
+  }
+  return true;
+}
+
 async function preloadSamples() {
   const ctx = getContext();
   if (!ctx || preloadStarted) return;
   preloadStarted = true;
   await Promise.all(
-    (Object.keys(SAMPLE_URLS) as SampleName[]).map(async (name) => {
+    (Object.keys(UI_SAMPLE_URLS) as UiSampleName[]).map(async (name) => {
       try {
-        const response = await fetch(SAMPLE_URLS[name]);
-        if (!response.ok) return;
-        const data = await response.arrayBuffer();
-        const decoded = await ctx.decodeAudioData(data.slice(0));
-        buffers[name] = decoded;
-        if (name === 'deploy') {
-          reversedBuffers[name] = buildReversed(ctx, decoded);
-        }
+        await decodeSample(ctx, name);
       } catch {
         preloadStarted = false;
       }
@@ -321,14 +469,44 @@ async function preloadSamples() {
   );
 }
 
-function playSample(name: SampleName, reverse = false) {
+export async function preloadTrenchSamples() {
+  const ctx = getContext();
+  if (!ctx || trenchPreloadStarted) return;
+  trenchPreloadStarted = true;
+  let allOk = true;
+  await Promise.all(
+    (Object.keys(TRENCH_SAMPLE_URLS) as TrenchSampleName[]).map(async (name) => {
+      try {
+        const ok = await decodeSample(ctx, name);
+        if (!ok) allOk = false;
+      } catch {
+        allOk = false;
+      }
+    }),
+  );
+  if (!allOk) trenchPreloadStarted = false;
+}
+
+type SamplePlayOptions = {
+  reverse?: boolean;
+  volume?: number;
+  playbackRate?: number;
+  voiceChannel?: boolean;
+};
+
+function playSampleBuffer(name: SampleName, options: SamplePlayOptions = {}): boolean {
   const ctx = getContext();
   const buffer = ctx ? buffers[name] : undefined;
+  if (!ctx || !buffer) return false;
+  const { reverse = false, volume = 0.6, playbackRate = 1, voiceChannel = false } = options;
+
   const startBuffer = () => {
-    if (!ctx || !buffer) return;
+    if (!enabled || !buffer) return;
+    if (voiceChannel) stopTrenchVoices();
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
-    gain.gain.value = 0.6;
+    gain.gain.value = volume;
+    source.playbackRate.value = playbackRate;
     if (reverse) {
       let reversed = reversedBuffers[name];
       if (!reversed) {
@@ -341,26 +519,38 @@ function playSample(name: SampleName, reverse = false) {
     }
     source.connect(gain);
     gain.connect(getMasterBus(ctx));
+    if (voiceChannel) {
+      activeVoiceSource = source;
+      activeVoiceGain = gain;
+      source.onended = () => {
+        if (activeVoiceSource === source) {
+          activeVoiceSource = null;
+          activeVoiceGain = null;
+        }
+      };
+    }
     source.start(0);
   };
 
-  if (ctx && buffer) {
-    if (ctx.state === 'running') {
-      startBuffer();
-    } else {
-      void ctx
-        .resume()
-        .then(startBuffer)
-        .catch(() => {
-          const audio = new Audio(SAMPLE_URLS[name]);
-          audio.volume = 0.6;
-          void audio.play().catch(() => undefined);
-        });
-    }
-    return;
+  if (ctx.state === 'running') {
+    startBuffer();
+  } else {
+    void ctx
+      .resume()
+      .then(startBuffer)
+      .catch(() => {
+        const audio = new Audio(SAMPLE_URLS[name]);
+        audio.volume = volume;
+        void audio.play().catch(() => undefined);
+      });
   }
+  return true;
+}
+
+function playSample(name: SampleName, options: SamplePlayOptions = {}) {
+  if (playSampleBuffer(name, options)) return;
   const audio = new Audio(SAMPLE_URLS[name]);
-  audio.volume = 0.6;
+  audio.volume = options.volume ?? 0.6;
   void audio.play().catch(() => undefined);
 }
 
@@ -369,6 +559,8 @@ export async function setSoundEnabled(next: boolean) {
   localStorage.setItem(SOUND_KEY, next ? 'on' : 'off');
   window.dispatchEvent(new Event('lws-sound'));
   if (!next) {
+    stopEngineNode(0.12);
+    stopTrenchVoices();
     if (unlockAudioEl) {
       unlockAudioEl.loop = false;
       unlockAudioEl.pause();
@@ -379,6 +571,7 @@ export async function setSoundEnabled(next: boolean) {
     return;
   }
   unlockAudio();
+  if (engineWanted) startEngineNode();
   playSound('toggle');
 }
 
@@ -449,7 +642,7 @@ export function playSound(name: SoundName) {
     return;
   }
   if (name === 'retract') {
-    playSample('deploy', true);
+    playSample('deploy', { reverse: true });
     return;
   }
   if (name === 'typing') {
@@ -458,6 +651,44 @@ export function playSound(name: SoundName) {
   }
   if (name === 'ask' || name === 'information' || name === 'error' || name === 'warning') {
     playSample(name);
+    return;
+  }
+
+  // Trench Run authentic SFX with instant synth fallback if a sample is still decoding
+  if (name === 'laser') {
+    const jitter = 0.96 + Math.random() * 0.08;
+    if (playSampleBuffer('trenchLaser', { volume: 0.52, playbackRate: jitter })) return;
+  } else if (name === 'torpedo') {
+    if (playSampleBuffer('trenchTorpedo', { volume: 0.78 })) return;
+  } else if (name === 'boom') {
+    const jitter = 0.95 + Math.random() * 0.1;
+    if (playSampleBuffer('trenchBoom', { volume: 0.72, playbackRate: jitter })) return;
+  } else if (name === 'detonate') {
+    if (playSampleBuffer('trenchDetonate', { volume: 0.85 })) return;
+  } else if (name === 'hit') {
+    const sample: TrenchSampleName = hitVariantIndex % 2 === 0 ? 'trenchHit' : 'trenchHit2';
+    hitVariantIndex += 1;
+    if (playSampleBuffer(sample, { volume: 0.72 })) return;
+  } else if (name === 'r2Hit') {
+    if (playSampleBuffer('trenchR2Hit', { volume: 0.66 })) return;
+    return;
+  } else if (name === 'lock') {
+    if (playSampleBuffer('trenchLock', { volume: 0.42 })) return;
+  } else if (name === 'trenchLaunch') {
+    if (!playSampleBuffer('trenchLaunch', { volume: 0.78, voiceChannel: true })) {
+      playSample('deploy');
+    }
+    return;
+  } else if (name === 'gunsStopped') {
+    playSampleBuffer('trenchGunsStopped', { volume: 0.78, voiceChannel: true });
+    return;
+  } else if (name === 'useForce') {
+    playSampleBuffer('trenchUseForce', { volume: 0.8, voiceChannel: true });
+    return;
+  } else if (name === 'trenchFail') {
+    if (!playSampleBuffer('trenchFail', { volume: 0.82, voiceChannel: true })) {
+      playSample('trenchFail', { volume: 0.82 });
+    }
     return;
   }
 
