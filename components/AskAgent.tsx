@@ -135,14 +135,61 @@ export function AskAgent({
     };
   }, []);
 
+  const prevTurnCountRef = useRef(0);
+  const latestTurnRef = useRef<HTMLElement>(null);
+
   useEffect(() => {
     const thread = threadRef.current;
-    if (!thread || turns.length === 0) return;
-    thread.scrollTop = thread.scrollHeight;
-  }, [turns]);
+    if (!thread) return;
+    if (turns.length === 0) {
+      prevTurnCountRef.current = 0;
+      thread.scrollTop = 0;
+      return;
+    }
+    if (turns.length > prevTurnCountRef.current) {
+      prevTurnCountRef.current = turns.length;
+      if (turns.length === 1) {
+        thread.scrollTop = 0;
+      } else {
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        latestTurnRef.current?.scrollIntoView({
+          block: 'start',
+          behavior: reduceMotion ? 'auto' : 'smooth',
+        });
+      }
+    }
+  }, [turns.length]);
 
   function patchTurn(id: number, patch: Partial<Turn>) {
     setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)));
+  }
+
+  function streamText(id: number, text: string) {
+    return new Promise<boolean>((resolve) => {
+      const charsPerSecond = 170;
+      const startTime = performance.now();
+      let lastLength = 0;
+
+      const step = (now: number) => {
+        if (id !== runId.current) {
+          resolve(false);
+          return;
+        }
+        const elapsedSec = Math.max(0, (now - startTime) / 1000);
+        const targetLength = Math.min(text.length, Math.max(1, Math.floor(elapsedSec * charsPerSecond)));
+        if (targetLength !== lastLength) {
+          lastLength = targetLength;
+          patchTurn(id, { streamed: text.slice(0, targetLength) });
+        }
+        if (targetLength >= text.length) {
+          resolve(true);
+          return;
+        }
+        requestAnimationFrame(step);
+      };
+
+      requestAnimationFrame(step);
+    });
   }
 
   async function run(nextQuestion: string) {
@@ -164,7 +211,7 @@ export function AskAgent({
     patchTurn(id, { payload });
 
     if (!reduceMotion) {
-      await new Promise((resolve) => setTimeout(resolve, 420));
+      await new Promise((resolve) => setTimeout(resolve, 320));
       if (id !== runId.current) return;
     }
 
@@ -175,11 +222,8 @@ export function AskAgent({
       return;
     }
 
-    for (let index = 1; index <= payload.answer.length; index += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 8));
-      if (id !== runId.current) return;
-      patchTurn(id, { streamed: payload.answer.slice(0, index) });
-    }
+    const finished = await streamText(id, payload.answer);
+    if (!finished || id !== runId.current) return;
     patchTurn(id, { phase: 'done', streamed: payload.answer });
     playSound('information');
   }
@@ -233,7 +277,11 @@ export function AskAgent({
         ) : (
           <div className="agent-turns">
             {turns.map((turn, index) => (
-              <article key={turn.id} className="agent-turn">
+              <article
+                key={turn.id}
+                ref={index === turns.length - 1 ? latestTurnRef : undefined}
+                className="agent-turn"
+              >
                 <p className="agent-user">{turn.question}</p>
                 {turn.payload && turn.payload.traces.length > 0 ? (
                   <div className="agent-trace">
