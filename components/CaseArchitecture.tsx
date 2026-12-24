@@ -47,7 +47,7 @@ export function CaseArchitecture({ slug }: { slug: string }) {
         <div className="arch-lineage">
           <div>
             <span className="mono">STARTED BY</span>
-            <strong>Lewis Rhine &amp; Corey</strong>
+            <strong>Founding Teammates</strong>
           </div>
           <div>
             <span className="mono">LEADERSHIP</span>
@@ -55,7 +55,7 @@ export function CaseArchitecture({ slug }: { slug: string }) {
           </div>
           <div>
             <span className="mono">MAINTAINERS</span>
-            <strong>Spencer Goodwine &amp; Alex Lee</strong>
+            <strong>Core Engineering Team</strong>
           </div>
         </div>
       </section>

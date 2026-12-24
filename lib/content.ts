@@ -46,30 +46,30 @@ export const caseStudies: CaseStudy[] = [
     cardMetric: '262 stories · 9 packages',
     title: 'Cross-Platform Design System',
     summary:
-      'Took over leadership of a shared React and React Native component library and token architecture powering web, mobile, and connected kiosk products (262 Storybook stories across 9 consuming packages). Lewis Rhine and Corey originally started the system; Spencer Goodwine and Alex Lee continue to maintain and contribute.',
+      'Took over leadership of a shared React and React Native component library and token architecture powering web, mobile, and connected kiosk products (262 Storybook stories across 9 consuming packages). Originally started by earlier teammates, with fellow engineers continuing to maintain and contribute alongside him.',
     role: 'Frontend Architecture & Design Systems Lead',
     stack: ['React', 'React Native', 'Storybook', 'Design tokens'],
     highlights: [
       { label: 'Public catalog', value: '262 Storybook stories' },
       { label: 'Adoption', value: '9 consuming packages' },
       { label: 'Surfaces', value: 'Web, mobile & kiosk' },
-      { label: 'Stewardship', value: 'Started by Lewis Rhine & Corey; led by Will; maintained by Spencer Goodwine & Alex Lee' },
+      { label: 'Stewardship', value: 'Started by earlier teammates; led by Will; maintained with fellow engineers' },
     ],
     context: [
-      'The product suite spans web, mobile, and connected kiosk experiences that need one shared interface language. Lewis Rhine and Corey originally started the shared React and React Native design system. Will took over leadership of that system. Spencer Goodwine and Alex Lee still maintain and contribute to it.',
+      'The product suite spans web, mobile, and connected kiosk experiences that need one shared interface language. Earlier teammates originally started the shared React and React Native design system. Will took over leadership of that system, and fellow engineers continue to maintain and contribute to it.',
       'Will writes and reviews code on this system every day. The work is frontend architecture: component contracts, token boundaries, and the path from design decisions into the packages product teams consume.',
     ],
     approach: [
       'Lead the shared library as a cross-platform system, not a web-only kit. The same component and token decisions have to hold on React web, React Native, and connected kiosk surfaces.',
       'Keep the public contract in Storybook. The library currently carries 262 Storybook stories, which is the verified catalog of states and variants the consuming teams can inspect.',
       'Treat consumption as the architecture test. Nine packages across web, mobile, and kiosk products consume the system, so a token or component change has to stay coherent outside the library repo.',
-      'Share ownership in the open. Leadership sits with Will after the handoff from Lewis Rhine and Corey, and Spencer Goodwine and Alex Lee continue to maintain and contribute.',
+      'Share ownership in the open. Leadership sits with Will after the handoff from the teammates who started it, and fellow engineers continue to maintain and contribute.',
     ],
     outcomes: [
       'The shared system covers web, mobile, and connected kiosk products.',
       '262 Storybook stories document the library.',
       '9 consuming packages use the system.',
-      'Lewis Rhine and Corey started the system. Will leads it. Spencer Goodwine and Alex Lee maintain and contribute.',
+      'Shared stewardship: started by earlier teammates, led by Will, and maintained alongside fellow engineers.',
     ],
   },
   {

@@ -40,7 +40,7 @@ export const willKnowledge = {
     present:
       'Will writes and reviews code daily. He leads the shared React and React Native design system, design-to-code tooling, and agent workflows across tools like Figma, GitHub, and Jira.',
     designSystem:
-      'The shared design system covers web, mobile, and connected kiosk products: 262 Storybook stories across 9 consuming packages. Lewis Rhine and Corey originally started it. Will took over leadership. Spencer Goodwine and Alex Lee continue to maintain and contribute. Will is not the sole owner.',
+      'The shared design system covers web, mobile, and connected kiosk products: 262 Storybook stories across 9 consuming packages. Earlier teammates originally started it. Will took over leadership, and fellow engineers continue to maintain and contribute. Will is not the sole owner.',
   },
   figma: {
     pipeline:
@@ -82,7 +82,7 @@ const traces = {
     id: 'ds',
     label: 'Querying Cross-Platform Design System',
     detail:
-      'Read the shared React and React Native system: 262 Storybook stories, 9 consuming packages, leadership taken over by Will after Lewis Rhine and Corey started it. Spencer Goodwine and Alex Lee continue to contribute.',
+      'Read the shared React and React Native system: 262 Storybook stories, 9 consuming packages, leadership taken over by Will after earlier teammates started it, with fellow engineers continuing to maintain and contribute.',
   },
   figma: {
     id: 'figma',
