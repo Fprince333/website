@@ -2,7 +2,15 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { answerLocally, starterPrompts, type AgentCard, type AgentPayload, type AgentTrace } from '@src/data/willKnowledge';
+import {
+  answerLocally,
+  starterPrompts,
+  willKnowledge,
+  type AgentCard,
+  type AgentHistoryTurn,
+  type AgentPayload,
+  type AgentTrace,
+} from '@src/data/willKnowledge';
 import { playSound, unlockAudio } from '@src/lib/soundEngine';
 
 type Phase = 'idle' | 'tracing' | 'streaming' | 'done';
@@ -33,6 +41,7 @@ const sourceNames: Record<string, string> = {
   figma: 'Figma Triage',
   career: 'Experience',
   caregiver: 'Caregiver',
+  contact: 'Contact',
 };
 
 const caseHrefs: Record<string, string> = {
@@ -42,12 +51,18 @@ const caseHrefs: Record<string, string> = {
   '/work/caregiver-app-foundation/': '/work/caregiver-app-foundation/',
 };
 
-async function ask(question: string): Promise<AgentPayload> {
+const externalHrefs = new Set([
+  `mailto:${willKnowledge.identity.email}`,
+  willKnowledge.identity.linkedin,
+  willKnowledge.identity.github,
+]);
+
+async function ask(question: string, history: AgentHistoryTurn[]): Promise<AgentPayload> {
   try {
     const response = await fetch('/.netlify/functions/ask-agent', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, history }),
     });
     if (response.status === 429) {
       return {
@@ -57,10 +72,10 @@ async function ask(question: string): Promise<AgentPayload> {
         card: null,
       };
     }
-    if (!response.ok) return answerLocally(question);
+    if (!response.ok) return answerLocally(question, history);
     return (await response.json()) as AgentPayload;
   } catch {
-    return answerLocally(question);
+    return answerLocally(question, history);
   }
 }
 
@@ -73,6 +88,7 @@ function cleanAnswer(answer: string) {
 
 function safeHref(href?: string) {
   if (!href) return undefined;
+  if (externalHrefs.has(href)) return href;
   return caseHrefs[href] ?? (href.startsWith('/work/') ? href : undefined);
 }
 
@@ -85,7 +101,7 @@ function sourceLabel(traces: AgentTrace[]) {
 function followUps(question: string) {
   const q = question.toLowerCase();
   if (q.includes('figma') || q.includes('bridge')) {
-    return ['What replaced the drift pipeline?', 'How does Will direct agents?'];
+    return ['Why did he retire the sync pipeline?', 'How does Will direct agents?'];
   }
   if (q.includes('staff') || q.includes('role') || q.includes('pitch')) {
     return ['How does Will bridge Figma and React?', 'What did he build for Caregiver?'];
@@ -195,6 +211,10 @@ export function AskAgent({
   async function run(nextQuestion: string) {
     const trimmed = nextQuestion.trim();
     if (!trimmed || busy) return;
+    const history: AgentHistoryTurn[] = turns
+      .filter((turn) => turn.phase === 'done' && turn.payload?.answer)
+      .slice(-6)
+      .map((turn) => ({ question: turn.question, answer: turn.payload!.answer }));
     const id = ++runId.current;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     setDraft('');
@@ -205,7 +225,7 @@ export function AskAgent({
     playSound('click');
     playSound('ask');
 
-    const result = await ask(trimmed);
+    const result = await ask(trimmed, history);
     if (id !== runId.current) return;
     const payload = { ...result, answer: cleanAnswer(result.answer) || result.answer };
     patchTurn(id, { payload });
@@ -325,7 +345,10 @@ export function AskAgent({
 
                 {turn.phase === 'done' && index === turns.length - 1 ? (
                   <div className="agent-followups">
-                    {followUps(turn.question).map((prompt) => (
+                    {(turn.payload?.followUps && turn.payload.followUps.length > 0
+                      ? turn.payload.followUps
+                      : followUps(turn.question)
+                    ).map((prompt) => (
                       <button key={prompt} type="button" className="agent-followup" onClick={() => void run(prompt)}>
                         {prompt}
                       </button>
@@ -374,20 +397,36 @@ function AgentCardView({ card }: { card: AgentCard }) {
       <dl>
         {card.rows.map((row) => {
           const href = safeHref(row.href);
+          const isExternal = Boolean(href && !href.startsWith('/'));
+          const isHttp = Boolean(href && href.startsWith('https://'));
           return (
             <div key={row.label}>
               <dt>{row.label}</dt>
               <dd>
                 {href ? (
-                  <Link
-                    href={href}
-                    onClick={() => {
-                      unlockAudio();
-                      playSound('click');
-                    }}
-                  >
-                    {row.value}
-                  </Link>
+                  isExternal ? (
+                    <a
+                      href={href}
+                      target={isHttp ? '_blank' : undefined}
+                      rel={isHttp ? 'noopener noreferrer' : undefined}
+                      onClick={() => {
+                        unlockAudio();
+                        playSound('click');
+                      }}
+                    >
+                      {row.value}
+                    </a>
+                  ) : (
+                    <Link
+                      href={href}
+                      onClick={() => {
+                        unlockAudio();
+                        playSound('click');
+                      }}
+                    >
+                      {row.value}
+                    </Link>
+                  )
                 ) : (
                   row.value
                 )}

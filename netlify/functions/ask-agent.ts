@@ -1,14 +1,90 @@
-import { answerLocally, knowledgeDocument, type AgentPayload } from '../../src/data/willKnowledge';
+import {
+  answerLocally,
+  knowledgeDocument,
+  willKnowledge,
+  type AgentHistoryTurn,
+  type AgentPayload,
+} from '../../src/data/willKnowledge';
 
 const WINDOW_MS = 10 * 60 * 1000;
-const MAX_REQUESTS = 8;
+const MAX_REQUESTS = 15;
 const MAX_CHARS = 500;
+const MAX_HISTORY_TURNS = 6;
+const MAX_HISTORY_CHARS = 600;
+const REQUEST_TIMEOUT_MS = 9000;
 const hits = new Map<string, number[]>();
 
 type NetlifyEvent = {
   httpMethod?: string;
   headers?: Record<string, string | undefined>;
   body?: string | null;
+};
+
+type ChatMessage = {
+  role: 'user' | 'assistant';
+  content: string;
+};
+
+const VALID_CARD_KINDS = new Set(['role-fit', 'design-system', 'career', 'figma-agents', 'caregiver', 'contact']);
+
+const ALLOWED_EXTERNAL_HREFS = new Set([
+  `mailto:${willKnowledge.identity.email}`,
+  willKnowledge.identity.linkedin,
+  willKnowledge.identity.github,
+]);
+
+const ALLOWED_WORK_HREFS = new Set([
+  '/work/cross-platform-design-system/',
+  '/work/figma-code-connect-agents/',
+  '/work/caregiver-app-foundation/',
+]);
+
+const GEMINI_RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    traces: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', enum: ['ds', 'figma', 'career', 'caregiver', 'contact'] },
+          label: { type: 'string' },
+          detail: { type: 'string' },
+        },
+        required: ['id', 'label', 'detail'],
+      },
+    },
+    answer: { type: 'string' },
+    card: {
+      type: 'object',
+      nullable: true,
+      properties: {
+        kind: {
+          type: 'string',
+          enum: ['role-fit', 'design-system', 'career', 'figma-agents', 'caregiver', 'contact'],
+        },
+        title: { type: 'string' },
+        rows: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              label: { type: 'string' },
+              value: { type: 'string' },
+              href: { type: 'string' },
+            },
+            required: ['label', 'value'],
+          },
+        },
+      },
+      required: ['kind', 'title', 'rows'],
+    },
+    followUps: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+  },
+  required: ['traces', 'answer', 'card', 'followUps'],
 };
 
 function json(status: number, body: unknown) {
@@ -42,31 +118,66 @@ function rateLimited(ip: string) {
 function configuredProvider() {
   if (process.env.OPENAI_API_KEY) return 'openai' as const;
   if (process.env.ANTHROPIC_API_KEY) return 'anthropic' as const;
+  if (process.env.GEMINI_API_KEY) return 'gemini' as const;
   if (process.env.XAI_API_KEY) return 'xai' as const;
   return null;
+}
+
+function sanitizeHistory(raw: unknown): AgentHistoryTurn[] {
+  if (!Array.isArray(raw)) return [];
+  const turns: AgentHistoryTurn[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const record = item as { question?: unknown; answer?: unknown };
+    if (typeof record.question !== 'string' || typeof record.answer !== 'string') continue;
+    const question = record.question.trim().slice(0, MAX_CHARS);
+    const answer = record.answer.trim().slice(0, MAX_HISTORY_CHARS);
+    if (question && answer) {
+      turns.push({ question, answer });
+    }
+  }
+  return turns.slice(-MAX_HISTORY_TURNS);
+}
+
+function buildMessages(question: string, history: AgentHistoryTurn[]): ChatMessage[] {
+  const messages: ChatMessage[] = [];
+  for (const turn of history) {
+    messages.push({ role: 'user', content: turn.question });
+    messages.push({ role: 'assistant', content: turn.answer });
+  }
+  messages.push({ role: 'user', content: question });
+  return messages;
+}
+
+function sanitizeHref(href: unknown): string | undefined {
+  if (typeof href !== 'string') return undefined;
+  const trimmed = href.trim();
+  if (ALLOWED_WORK_HREFS.has(trimmed) || ALLOWED_EXTERNAL_HREFS.has(trimmed)) {
+    return trimmed;
+  }
+  return undefined;
 }
 
 function systemPrompt() {
   return [
     'You are the portfolio agent for Will Smith.',
-    'Answer only from the verified knowledge below.',
-    'If a question asks for a fact that is not in the knowledge, say you do not have that verified fact.',
-    'Never invent metrics, employers, dates, or ownership claims.',
+    'Answer the exact question the user asked first, directly and concisely (usually 2 to 4 plain-spoken sentences).',
+    'Use prior conversation turns to resolve follow-ups naturally, and avoid repeating bio boilerplate already shared in earlier turns.',
+    'Answer strictly from the verified knowledge below. If a question asks about anything not covered (such as salary, unlisted technologies, personal details, or unrelated trivia), say plainly that you do not have a verified fact for that and suggest emailing Will at lwilsonsmith@gmail.com if it is a hiring or project inquiry.',
+    'Never invent metrics, technologies, employers, dates, or ownership claims.',
     'Never call Will the sole owner of the shared design system.',
     'Describe AI work as directing agents. Do not name a specific coding-agent product.',
-    'Never mention Chromatic.',
-    'Keep Will’s current employer generic as a connected health platform rather than naming a company.',
+    'Never mention Chromatic, and keep Will’s current employer generic as a connected health platform rather than naming a company.',
+    'Write like an engineer: clear, direct prose. Do not use the word "contract", corporate buzzwords, or em-dashes.',
     'Use present tense for current work and past tense for past roles.',
-    'Return JSON only with keys traces, answer, and card.',
-    'traces is an array of {id, label, detail}.',
-    'card is null or {kind, title, rows} where rows are {label, value, href?}.',
-    'kind must be one of role-fit, design-system, career, figma-agents, caregiver.',
+    'Return JSON only with keys: traces, answer, card, followUps.',
+    'traces: array of 0 to 3 {id, label, detail} using only ids from ds, figma, career, caregiver, contact that actually informed the answer (empty array for greetings or out-of-scope questions).',
+    'card: null or {kind, title, rows} where kind is one of role-fit, design-system, career, figma-agents, caregiver, contact, and rows are 1 to 4 {label, value, href?}. Omit card (null) for greetings, short follow-ups, or when it would repeat a card from the previous turn. Only use href values from the verified links below.',
+    'followUps: array of 2 short, specific follow-up questions (each under 60 characters) relevant to what the user just asked.',
     '',
     knowledgeDocument(),
   ].join('\n');
 }
-
-const VALID_CARD_KINDS = new Set(['role-fit', 'design-system', 'career', 'figma-agents', 'caregiver']);
 
 function parseModelJson(text: string): Omit<AgentPayload, 'mode'> | null {
   const start = text.indexOf('{');
@@ -93,26 +204,39 @@ function parseModelJson(text: string): Omit<AgentPayload, 'mode'> | null {
     ) {
       const rows = parsed.card.rows
         .filter((r) => Boolean(r && typeof r.label === 'string' && typeof r.value === 'string'))
-        .map((r) => ({
-          label: r.label,
-          value: r.value,
-          ...(typeof r.href === 'string' ? { href: r.href } : {}),
-        }))
+        .map((r) => {
+          const href = sanitizeHref(r.href);
+          return {
+            label: r.label,
+            value: r.value,
+            ...(href ? { href } : {}),
+          };
+        })
         .slice(0, 6);
       if (rows.length > 0) {
         card = { kind: parsed.card.kind, title: parsed.card.title, rows };
       }
     }
 
-    return { traces, answer: parsed.answer.trim(), card };
+    const followUps = Array.isArray(parsed.followUps)
+      ? parsed.followUps
+          .filter((item): item is string => typeof item === 'string' && item.trim().length > 0 && item.trim().length <= 80)
+          .map((item) => item.trim())
+          .slice(0, 3)
+      : undefined;
+
+    return {
+      traces,
+      answer: parsed.answer.trim(),
+      card,
+      ...(followUps && followUps.length > 0 ? { followUps } : {}),
+    };
   } catch {
     return null;
   }
 }
 
-const REQUEST_TIMEOUT_MS = 9000;
-
-async function askOpenAI(question: string) {
+async function askOpenAI(question: string, history: AgentHistoryTurn[]) {
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -124,10 +248,7 @@ async function askOpenAI(question: string) {
       model: process.env.OPENAI_MODEL || 'gpt-4.1-mini',
       temperature: 0.2,
       response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: systemPrompt() },
-        { role: 'user', content: question },
-      ],
+      messages: [{ role: 'system', content: systemPrompt() }, ...buildMessages(question, history)],
     }),
   });
   if (!response.ok) throw new Error('OpenAI request failed');
@@ -135,7 +256,7 @@ async function askOpenAI(question: string) {
   return data.choices?.[0]?.message?.content || '';
 }
 
-async function askAnthropic(question: string) {
+async function askAnthropic(question: string, history: AgentHistoryTurn[]) {
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -149,7 +270,7 @@ async function askAnthropic(question: string) {
       max_tokens: 700,
       temperature: 0.2,
       system: systemPrompt(),
-      messages: [{ role: 'user', content: question }],
+      messages: buildMessages(question, history),
     }),
   });
   if (!response.ok) throw new Error('Anthropic request failed');
@@ -157,7 +278,55 @@ async function askAnthropic(question: string) {
   return data.content?.[0]?.text || '';
 }
 
-async function askXai(question: string) {
+async function askGemini(question: string, history: AgentHistoryTurn[]) {
+  const inputSteps = [
+    ...history.flatMap((turn) => [
+      { type: 'user_input', content: [{ type: 'text', text: turn.question }] },
+      { type: 'model_output', content: [{ type: 'text', text: turn.answer }] },
+    ]),
+    { type: 'user_input', content: [{ type: 'text', text: question }] },
+  ];
+
+  const response = await fetch('https://generativelanguage.googleapis.com/v1/interactions', {
+    method: 'POST',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    headers: {
+      'x-goog-api-key': process.env.GEMINI_API_KEY || '',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: process.env.GEMINI_MODEL || 'gemini-helium',
+      store: false,
+      system_instruction: systemPrompt(),
+      input: inputSteps,
+      generation_config: {
+        temperature: 0.2,
+      },
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: GEMINI_RESPONSE_SCHEMA,
+      },
+    }),
+  });
+  if (!response.ok) throw new Error('Gemini request failed');
+  const data = (await response.json()) as {
+    steps?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }>;
+  };
+
+  const parts: string[] = [];
+  for (const step of data.steps ?? []) {
+    if (step.type !== 'model_output') continue;
+    for (const item of step.content ?? []) {
+      if (item.type === 'text' && typeof item.text === 'string') {
+        parts.push(item.text);
+      }
+    }
+  }
+  return parts.join('');
+}
+
+async function askXai(question: string, history: AgentHistoryTurn[]) {
   const response = await fetch('https://api.x.ai/v1/chat/completions', {
     method: 'POST',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -168,10 +337,7 @@ async function askXai(question: string) {
     body: JSON.stringify({
       model: process.env.XAI_MODEL || 'grok-3-mini',
       temperature: 0.2,
-      messages: [
-        { role: 'system', content: systemPrompt() },
-        { role: 'user', content: question },
-      ],
+      messages: [{ role: 'system', content: systemPrompt() }, ...buildMessages(question, history)],
     }),
   });
   if (!response.ok) throw new Error('xAI request failed');
@@ -189,9 +355,11 @@ export async function handler(event: NetlifyEvent) {
   }
 
   let question = '';
+  let history: AgentHistoryTurn[] = [];
   try {
-    const body = JSON.parse(event.body || '{}') as { question?: unknown };
+    const body = JSON.parse(event.body || '{}') as { question?: unknown; history?: unknown };
     question = typeof body.question === 'string' ? body.question.trim() : '';
+    history = sanitizeHistory(body.history);
   } catch {
     return json(400, { error: 'Send JSON with a question string.' });
   }
@@ -201,23 +369,25 @@ export async function handler(event: NetlifyEvent) {
 
   const provider = configuredProvider();
   if (!provider) {
-    return json(200, answerLocally(question));
+    return json(200, answerLocally(question, history));
   }
 
   try {
     const raw =
       provider === 'openai'
-        ? await askOpenAI(question)
+        ? await askOpenAI(question, history)
         : provider === 'anthropic'
-          ? await askAnthropic(question)
-          : await askXai(question);
+          ? await askAnthropic(question, history)
+          : provider === 'gemini'
+            ? await askGemini(question, history)
+            : await askXai(question, history);
     const parsed = parseModelJson(raw);
     if (!parsed) {
-      const fallback = answerLocally(question);
+      const fallback = answerLocally(question, history);
       return json(200, { ...fallback, mode: 'preview' });
     }
     return json(200, { ...parsed, mode: 'live' });
   } catch {
-    return json(200, answerLocally(question));
+    return json(200, answerLocally(question, history));
   }
 }
