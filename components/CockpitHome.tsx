@@ -1,75 +1,58 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AskAgent, type AgentMeta } from '@/components/AskAgent';
 import { CraftFrame } from '@/components/CraftFrame';
 import { TrenchRun } from '@/components/TrenchRun';
 import { TriageSandbox } from '@/components/TriageSandbox';
 import { caseStudies, earlierCareer, experience } from '@/lib/content';
+import {
+  consumePendingCockpitTarget,
+  getSavedWorkScrollTop,
+  listenCockpitActions,
+  peekPendingCockpitTarget,
+  saveWorkScrollTop,
+  setActiveCockpitModule,
+  type CockpitPanel,
+} from '@src/lib/cockpitNav';
 import { playSound, unlockAudio } from '@src/lib/soundEngine';
 
-type Panel = 'work' | 'agent' | 'lab';
-
-const modules: Array<{ id: Panel | 'trench'; label: string; shortcut: string }> = [
-  { id: 'work', label: 'Work', shortcut: '1' },
-  { id: 'agent', label: 'Ask Agent', shortcut: '2' },
-  { id: 'lab', label: 'Figma Lab', shortcut: '3' },
-  { id: 'trench', label: 'Trench Run', shortcut: '4' },
-];
-
-function panelFromHash(hash: string): Panel | null {
+function panelFromHash(hash: string): CockpitPanel | null {
   if (hash === '#work') return 'work';
   if (hash === '#agent') return 'agent';
   if (hash === '#triage' || hash === '#lab') return 'lab';
   return null;
 }
 
-function ModuleIcon({ id }: { id: Panel | 'trench' }) {
-  if (id === 'work') {
-    return (
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none">
-        <rect x="2.5" y="4.5" width="13" height="10" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
-        <path d="M6.5 4.5V3.6A1.1 1.1 0 0 1 7.6 2.5h2.8A1.1 1.1 0 0 1 11.5 3.6v.9" stroke="currentColor" strokeWidth="1.4" />
-      </svg>
-    );
-  }
-  if (id === 'agent') {
-    return (
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none">
-        <path d="M3.2 4.2h11.6v7.2H8.1L4.4 14.2v-2.8H3.2V4.2Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-  if (id === 'lab') {
-    return (
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none">
-        <path d="M7.2 2.6h3.6v3.1l3.4 6.2a1.4 1.4 0 0 1-1.2 2.1H5a1.4 1.4 0 0 1-1.2-2.1l3.4-6.2V2.6Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-        <path d="M6.4 10.4h5.2" stroke="currentColor" strokeWidth="1.4" />
-      </svg>
-    );
-  }
-  return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none">
-      <path d="M9 2.4 15.2 14H2.8L9 2.4Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-      <path d="M9 7.2v3.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 export function CockpitHome() {
-  const [panel, setPanel] = useState<Panel | null>(null);
-  const [lastPanel, setLastPanel] = useState<Panel>('work');
+  const [panel, setPanel] = useState<CockpitPanel | null>(() => {
+    const pending = peekPendingCockpitTarget();
+    return pending && pending !== 'trench' ? pending : null;
+  });
+  const [lastPanel, setLastPanel] = useState<CockpitPanel>(() => {
+    const pending = peekPendingCockpitTarget();
+    return pending && pending !== 'trench' ? pending : 'work';
+  });
+  const [instantOpen, setInstantOpen] = useState<boolean>(() => {
+    const pending = peekPendingCockpitTarget();
+    return pending !== null && pending !== 'trench';
+  });
   const [trenchBriefing, setTrenchBriefing] = useState(false);
   const [agentMeta, setAgentMeta] = useState<AgentMeta>({ status: 'READY', hasTurns: false });
   const closeRef = useRef<HTMLButtonElement>(null);
-  const lastTrigger = useRef<HTMLButtonElement | null>(null);
+  const workScrollRef = useRef<HTMLDivElement>(null);
   const resetAgentRef = useRef<(() => void) | null>(null);
-  const panelRef = useRef<Panel | null>(null);
+  const panelRef = useRef<CockpitPanel | null>(panel);
   const trenchRef = useRef(false);
   const keyboardNavRef = useRef(false);
 
   panelRef.current = panel;
   trenchRef.current = trenchBriefing;
+
+  useEffect(() => {
+    setActiveCockpitModule(trenchBriefing ? 'trench' : panel);
+  }, [panel, trenchBriefing]);
 
   useEffect(() => {
     const onKey = () => {
@@ -92,10 +75,9 @@ export function CockpitHome() {
     );
   }, []);
 
-  const openPanel = useCallback((next: Panel, trigger?: HTMLButtonElement | null, viaKeyboard = false) => {
+  const openPanel = useCallback((next: CockpitPanel, viaKeyboard = false) => {
     unlockAudio();
     playSound('click');
-    if (trigger) lastTrigger.current = trigger;
     if (trenchRef.current) {
       window.dispatchEvent(new Event('lws-close-trench'));
       setTrenchBriefing(false);
@@ -106,8 +88,10 @@ export function CockpitHome() {
       playSound('deploy');
       playSound('typing');
     }
+    setInstantOpen(false);
     setLastPanel(next);
     setPanel(next);
+    setActiveCockpitModule(next);
     const hash = next === 'lab' ? '#triage' : `#${next}`;
     if (window.location.hash !== hash) history.replaceState(null, '', hash);
     if (viaKeyboard) {
@@ -116,14 +100,21 @@ export function CockpitHome() {
   }, []);
 
   const closePanel = useCallback((viaKeyboard = false) => {
+    if (trenchRef.current) {
+      playSound('click');
+      window.dispatchEvent(new Event('lws-close-trench'));
+      setTrenchBriefing(false);
+      setActiveCockpitModule(null);
+      return;
+    }
     if (!panelRef.current) return;
     playSound('click');
     playSound('retract');
+    setInstantOpen(false);
     setPanel(null);
+    setActiveCockpitModule(null);
     if (window.location.hash) history.replaceState(null, '', window.location.pathname);
-    if (viaKeyboard) {
-      lastTrigger.current?.focus({ preventScroll: true });
-    } else if (document.activeElement instanceof HTMLElement) {
+    if (!viaKeyboard && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
   }, []);
@@ -134,13 +125,52 @@ export function CockpitHome() {
     if (trenchRef.current) {
       window.dispatchEvent(new Event('lws-close-trench'));
       setTrenchBriefing(false);
+      setActiveCockpitModule(null);
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       return;
     }
+    setInstantOpen(false);
     setPanel(null);
+    setActiveCockpitModule('trench');
     if (window.location.hash) history.replaceState(null, '', window.location.pathname);
     playSound('deploy');
     window.dispatchEvent(new Event('lws-launch-trench'));
+  }, []);
+
+  useLayoutEffect(() => {
+    const pending = consumePendingCockpitTarget();
+    let rafId = 0;
+
+    const releaseInstant = () => {
+      rafId = requestAnimationFrame(() => setInstantOpen(false));
+    };
+
+    if (pending === 'trench') {
+      setPanel(null);
+      setTrenchBriefing(true);
+      setActiveCockpitModule('trench');
+      window.dispatchEvent(new Event('lws-launch-trench'));
+      return () => undefined;
+    }
+
+    const targetPanel = pending ?? panelFromHash(window.location.hash);
+    if (targetPanel) {
+      setInstantOpen(true);
+      setLastPanel(targetPanel);
+      setPanel(targetPanel);
+      setActiveCockpitModule(targetPanel);
+      if (targetPanel === 'work' && workScrollRef.current) {
+        workScrollRef.current.scrollTop = getSavedWorkScrollTop();
+      }
+      releaseInstant();
+    } else if (instantOpen) {
+      releaseInstant();
+    }
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -148,31 +178,56 @@ export function CockpitHome() {
       const next = panelFromHash(window.location.hash);
       if (next) setLastPanel(next);
       setPanel(next);
+      setActiveCockpitModule(next);
     };
-    syncHash();
-    window.addEventListener('hashchange', syncHash);
     const openWork = () => {
       setLastPanel('work');
       setPanel('work');
+      setActiveCockpitModule('work');
     };
     const onBriefing = () => {
       setTrenchBriefing(true);
       setPanel(null);
+      setActiveCockpitModule('trench');
     };
     const onExit = () => {
       setTrenchBriefing(false);
+      setActiveCockpitModule(panelRef.current);
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     };
+
+    const unlistenActions = listenCockpitActions((action) => {
+      if (action.type === 'go-horizon') {
+        closePanel(Boolean(action.viaKeyboard));
+        return;
+      }
+      if (action.type === 'open-panel') {
+        openPanel(action.panel, Boolean(action.viaKeyboard));
+        return;
+      }
+      if (action.module === 'trench') {
+        launchTrench();
+        return;
+      }
+      if (panelRef.current === action.module) {
+        closePanel(Boolean(action.viaKeyboard));
+        return;
+      }
+      openPanel(action.module, Boolean(action.viaKeyboard));
+    });
+
+    window.addEventListener('hashchange', syncHash);
     window.addEventListener('lws-open-work', openWork);
     window.addEventListener('lws-trench-briefing', onBriefing);
     window.addEventListener('lws-trench-exit', onExit);
     return () => {
+      unlistenActions();
       window.removeEventListener('hashchange', syncHash);
       window.removeEventListener('lws-open-work', openWork);
       window.removeEventListener('lws-trench-briefing', onBriefing);
       window.removeEventListener('lws-trench-exit', onExit);
     };
-  }, []);
+  }, [closePanel, launchTrench, openPanel]);
 
   useEffect(() => {
     if (!panel) return;
@@ -186,23 +241,14 @@ export function CockpitHome() {
     return () => window.removeEventListener('keydown', onKey);
   }, [panel, closePanel]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      if (document.body.classList.contains('trench-locked') || trenchRef.current) return;
-      if (event.key === '1') openPanel('work', null, true);
-      if (event.key === '2') openPanel('agent', null, true);
-      if (event.key === '3') openPanel('lab', null, true);
-      if (event.key === '4') launchTrench();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [openPanel, launchTrench]);
-
   const isOpen = panel !== null;
   const displayPanel = panel ?? lastPanel;
   const title = displayPanel === 'work' ? 'Selected work' : displayPanel === 'agent' ? 'Ask Agent' : 'Figma Lab';
+  const panelClass = isOpen
+    ? instantOpen
+      ? 'hud-panel is-open is-instant'
+      : 'hud-panel is-open'
+    : 'hud-panel';
 
   return (
     <div className="cockpit-home">
@@ -217,7 +263,7 @@ export function CockpitHome() {
       </section>
 
       <div
-        className={isOpen ? 'hud-panel is-open' : 'hud-panel'}
+        className={panelClass}
         role="dialog"
         aria-modal={isOpen ? 'true' : undefined}
         aria-labelledby="hud-title"
@@ -225,14 +271,21 @@ export function CockpitHome() {
         inert={!isOpen || undefined}
       >
         <CraftFrame className="hud-panel-frame">
-          <div className="hud-panel-surface" data-panel={displayPanel}>
+          <div className="hud-panel-surface">
             <div className="hud-panel-bar">
-              <div className="hud-panel-bar-title">
+              <div className="hud-panel-title-wrap">
                 <h2 id="hud-title">{title}</h2>
                 {displayPanel === 'agent' ? (
-                  <p className={agentMeta.status === 'READY' ? 'agent-status' : 'agent-status is-busy'} aria-live="polite">
+                  <span
+                    className={
+                      agentMeta.status === 'READY'
+                        ? 'hud-agent-status'
+                        : 'hud-agent-status is-busy'
+                    }
+                    aria-live="polite"
+                  >
                     {agentMeta.status}
-                  </p>
+                  </span>
                 ) : null}
               </div>
               <div className="hud-panel-bar-actions">
@@ -242,7 +295,7 @@ export function CockpitHome() {
                     type="button"
                     onClick={() => resetAgentRef.current?.()}
                   >
-                    New
+                    Clear
                   </button>
                 ) : null}
                 <button
@@ -258,6 +311,7 @@ export function CockpitHome() {
 
             <div className="hud-panel-stack">
               <div
+                ref={workScrollRef}
                 className={displayPanel === 'work' ? 'hud-pane hud-pane-scroll is-active' : 'hud-pane hud-pane-scroll'}
                 aria-hidden={displayPanel !== 'work'}
                 inert={displayPanel !== 'work' || undefined}
@@ -267,7 +321,17 @@ export function CockpitHome() {
                   <div className="work-list">
                     {caseStudies.map((study) => (
                       <article key={study.slug} className="work-card">
-                        <a className="work-item" href={`/work/${study.slug}/`}>
+                        <Link
+                          className="work-item"
+                          href={`/work/${study.slug}/`}
+                          onClick={() => {
+                            unlockAudio();
+                            playSound('click');
+                            if (workScrollRef.current) {
+                              saveWorkScrollTop(workScrollRef.current.scrollTop);
+                            }
+                          }}
+                        >
                           <div className="work-item-head">
                             <p className="work-card-eyebrow mono">{study.eyebrow}</p>
                             <h3>{study.title}</h3>
@@ -283,7 +347,7 @@ export function CockpitHome() {
                             </ul>
                             <span className="work-open">Open case study →</span>
                           </div>
-                        </a>
+                        </Link>
                       </article>
                     ))}
                   </div>
@@ -321,7 +385,8 @@ export function CockpitHome() {
               >
                 <div className="hud-pane-inner hud-lab">
                   <p className="hud-lead">
-                    Change a token, watch figma-change-triage check Code Connect, lint, contrast, and cross-platform parity, then auto-fix with a semantic token.
+                    Change a token, watch figma-change-triage check Code Connect, lint, contrast, and cross-platform
+                    parity, then auto-fix with a semantic token.
                   </p>
                   <TriageSandbox />
                 </div>
@@ -330,50 +395,6 @@ export function CockpitHome() {
           </div>
         </CraftFrame>
       </div>
-
-      <CraftFrame className="cockpit-dock">
-        <nav aria-label="Cockpit command deck">
-          <div className="cockpit-dock-keys">
-            {modules.map((module) => {
-              const active = trenchBriefing ? module.id === 'trench' : module.id !== 'trench' && panel === module.id;
-              return (
-                <button
-                  key={module.id}
-                  type="button"
-                  className={active ? 'dock-key is-active' : 'dock-key'}
-                  aria-pressed={active}
-                  aria-keyshortcuts={module.shortcut}
-                  onPointerEnter={(event) => {
-                    if (event.pointerType === 'mouse') playSound('hover');
-                  }}
-                  onPointerDown={(event) => {
-                    if (event.pointerType === 'mouse') event.currentTarget.classList.add('is-pressed');
-                  }}
-                  onPointerUp={(event) => event.currentTarget.classList.remove('is-pressed')}
-                  onPointerLeave={(event) => event.currentTarget.classList.remove('is-pressed')}
-                  onPointerCancel={(event) => event.currentTarget.classList.remove('is-pressed')}
-                  onClick={(event) => {
-                    const viaKeyboard = keyboardNavRef.current && event.detail === 0;
-                    if (module.id === 'trench') {
-                      launchTrench();
-                      return;
-                    }
-                    if (panel === module.id) {
-                      closePanel(viaKeyboard);
-                      return;
-                    }
-                    openPanel(module.id, event.currentTarget, viaKeyboard);
-                  }}
-                >
-                  <span className="dock-light" aria-hidden="true" />
-                  <ModuleIcon id={module.id} />
-                  <span className="dock-label">{module.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      </CraftFrame>
     </div>
   );
 }

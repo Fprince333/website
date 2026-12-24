@@ -1,3 +1,5 @@
+import { CockpitLink } from '@/components/CockpitLink';
+
 export function CaseArchitecture({ slug }: { slug: string }) {
   if (slug === 'cross-platform-design-system') {
     return (
@@ -118,9 +120,9 @@ export function CaseArchitecture({ slug }: { slug: string }) {
 
         <div className="arch-cta-bar">
           <p>Test how the triage rules evaluate raw hex values, contrast, and kiosk tap targets.</p>
-          <a className="btn btn-primary" href="/#lab">
+          <CockpitLink className="btn btn-primary" href="/#triage" target="lab">
             Try Figma Lab →
-          </a>
+          </CockpitLink>
         </div>
       </section>
     );

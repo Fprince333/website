@@ -1,8 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { answerLocally, starterPrompts, type AgentCard, type AgentPayload, type AgentTrace } from '@src/data/willKnowledge';
-import { playSound } from '@src/lib/soundEngine';
+import { playSound, unlockAudio } from '@src/lib/soundEngine';
 
 type Phase = 'idle' | 'tracing' | 'streaming' | 'done';
 
@@ -320,7 +321,21 @@ function AgentCardView({ card }: { card: AgentCard }) {
           return (
             <div key={row.label}>
               <dt>{row.label}</dt>
-              <dd>{href ? <a href={href}>{row.value}</a> : row.value}</dd>
+              <dd>
+                {href ? (
+                  <Link
+                    href={href}
+                    onClick={() => {
+                      unlockAudio();
+                      playSound('click');
+                    }}
+                  >
+                    {row.value}
+                  </Link>
+                ) : (
+                  row.value
+                )}
+              </dd>
             </div>
           );
         })}

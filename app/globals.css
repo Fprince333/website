@@ -392,7 +392,9 @@ main {
 }
 
 html:has(.cockpit-home),
-body:has(.cockpit-home) {
+body:has(.cockpit-home),
+html:has(.case-study),
+body:has(.case-study) {
   height: 100%;
   height: 100dvh;
   max-height: 100dvh;
@@ -401,6 +403,7 @@ body:has(.cockpit-home) {
 }
 
 body:has(.cockpit-home) .site-shell,
+body:has(.case-study) .site-shell,
 .cockpit-home,
 .cockpit-home .hero,
 .cockpit-home .trench-stage {
@@ -410,11 +413,13 @@ body:has(.cockpit-home) .site-shell,
   overflow: hidden;
 }
 
-body:has(.cockpit-home) .site-footer {
+body:has(.cockpit-home) .site-footer,
+body:has(.case-study) .site-footer {
   display: none;
 }
 
-body:has(.cockpit-home) main {
+body:has(.cockpit-home) main,
+body:has(.case-study) main {
   height: 100dvh;
   max-height: 100dvh;
   min-height: 0;
@@ -1184,6 +1189,10 @@ body.trench-locked {
     visibility 0ms linear 0ms;
 }
 
+.hud-panel.is-instant {
+  transition: none;
+}
+
 .hud-panel-frame {
   pointer-events: auto;
   align-self: stretch;
@@ -1236,6 +1245,9 @@ body.trench-locked {
 }
 
 .hud-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 2.75rem;
   padding: 0 0.9rem;
   border: 1px solid var(--border);
@@ -1244,6 +1256,7 @@ body.trench-locked {
   color: var(--ink);
   font: inherit;
   font-size: 0.92rem;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -1330,7 +1343,16 @@ body.trench-locked {
 }
 
 .case-study {
-  padding: 1.5rem 1rem 3rem;
+  position: fixed;
+  z-index: 42;
+  top: calc(var(--header-h) + 1rem);
+  bottom: calc(5.1rem + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  width: min(calc(100% - 2rem), var(--page));
+  margin-inline: auto;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .case-block {
@@ -1356,26 +1378,91 @@ body.trench-locked {
 }
 
 .case-frame {
-  display: block;
-  width: min(100%, var(--page));
-  margin-inline: auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
 }
 
 .case-frame .craft-frame-body,
 .case-frame .hud-panel-surface {
-  height: auto;
+  min-height: 0;
+  height: 100%;
 }
 
 .case-frame .hud-panel-surface {
-  display: block;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.case-frame .hud-panel-surface::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 0;
+  height: 28px;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--surface-raised));
+}
+
+.case-panel-bar {
+  gap: 0.75rem;
+}
+
+.case-bar-back {
+  margin-bottom: 0;
+  color: var(--accent);
+}
+
+.case-scroll {
+  min-height: 0;
+  height: calc(100% - 12px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 1.75rem;
 }
 
 .case-frame .case-hero {
-  padding: 2rem 2.5rem;
+  padding: 1.75rem 2.25rem;
 }
 
 .case-frame .prose {
-  padding: 1.75rem 2.5rem 2.25rem;
+  padding: 1.5rem 2.25rem 2.5rem;
+}
+
+.case-inline-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding-top: 1.25rem;
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--border);
+  color: var(--ink-subtle);
+  font-size: 0.85rem;
+}
+
+.case-inline-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.case-inline-footer-links a {
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .case-inline-footer-links a:hover {
+    color: var(--accent);
+  }
 }
 
 .victory-screen {
@@ -1412,7 +1499,8 @@ body.trench-locked {
 }
 
 @media (max-width: 720px) {
-  .hud-panel {
+  .hud-panel,
+  .case-study {
     top: calc(var(--header-h) + 0.75rem);
     bottom: calc(4.85rem + env(safe-area-inset-bottom));
     width: calc(100% - 1.5rem);
@@ -1423,6 +1511,10 @@ body.trench-locked {
     padding: 0.45rem 1rem;
   }
 
+  .case-panel-bar .case-index {
+    display: none;
+  }
+
   .hud-pane-inner {
     padding: 1.125rem 1rem 1.85rem;
   }
@@ -1431,20 +1523,16 @@ body.trench-locked {
     padding: 1.125rem 1rem 1.5rem;
   }
 
-  .case-study {
-    padding: 0.85rem 0.75rem 2.25rem;
-  }
-
   .case-frame .case-hero {
-    padding: 1.35rem 1.125rem;
+    padding: 1.25rem 1rem;
   }
 
   .case-frame .prose {
-    padding: 1.25rem 1.125rem 1.75rem;
+    padding: 1.15rem 1rem 2rem;
   }
 
   .case-block {
-    padding: 1.15rem 1rem;
+    padding: 1.1rem 0.95rem;
     gap: 0.75rem;
   }
 }
@@ -1994,7 +2082,7 @@ body.trench-locked {
 }
 
 .site-footer {
-  padding: var(--space-6) 0 var(--space-7);
+  padding: var(--space-5) 0 calc(5.75rem + env(safe-area-inset-bottom));
 }
 
 .site-footer-inner {
@@ -2585,30 +2673,6 @@ body.trench-locked {
 
   .nav-contact a {
     font-size: 0.72rem;
-  }
-
-  .site-header:not(.is-cockpit) .wordmark {
-    font-size: 0.92rem;
-  }
-
-  .site-header:not(.is-cockpit) .nav {
-    gap: 0.3rem;
-  }
-
-  .site-header:not(.is-cockpit) .nav a {
-    font-size: 0.72rem;
-  }
-
-  .site-header:not(.is-cockpit) .nav-contact {
-    gap: 0.4rem;
-  }
-
-  .site-header:not(.is-cockpit) .theme-toggle,
-  .site-header:not(.is-cockpit) .icon-toggle {
-    width: 2.35rem;
-    min-width: 2.35rem;
-    height: 2.35rem;
-    padding-inline: 0;
   }
 
   .horizon-identity {
@@ -3703,7 +3767,7 @@ body.trench-locked {
   }
 
   .case-frame {
-    animation: hud-deploy 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: case-settle 110ms ease-out both;
   }
 }
 
@@ -3745,6 +3809,11 @@ body.trench-locked {
     font-size: 0.9rem;
     line-height: 1.52;
   }
+}
+
+@keyframes case-settle {
+  from { opacity: 0.86; }
+  to { opacity: 1; }
 }
 
 @keyframes hud-deploy {

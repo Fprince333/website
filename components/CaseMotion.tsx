@@ -1,32 +1,19 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
-import { playSound, unlockAudio } from '@src/lib/soundEngine';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 
 export function CaseMotion({ children }: { children: ReactNode }) {
-  useEffect(() => {
-    playSound('deploy');
-    playSound('typing');
-  }, []);
+  const pathname = usePathname();
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const scroller = rootRef.current?.querySelector<HTMLElement>('.case-scroll');
+    if (scroller) scroller.scrollTop = 0;
+  }, [pathname]);
 
   return (
-    <div
-      className="case-motion"
-      onClick={(event) => {
-        const link = (event.target as HTMLElement | null)?.closest('a');
-        if (!link) return;
-        const href = link.getAttribute('href');
-        if (!href || href.startsWith('http') || href.startsWith('mailto:')) return;
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        event.preventDefault();
-        unlockAudio();
-        playSound('click');
-        playSound('retract');
-        window.setTimeout(() => {
-          window.location.href = href;
-        }, 160);
-      }}
-    >
+    <div ref={rootRef} className="case-motion">
       {children}
     </div>
   );
