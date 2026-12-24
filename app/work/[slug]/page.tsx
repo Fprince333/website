@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CaseArchitecture } from '@/components/CaseArchitecture';
+import { CaseIllustration } from '@/components/CaseIllustration';
 import { CaseMotion } from '@/components/CaseMotion';
 import { CockpitLink } from '@/components/CockpitLink';
 import { CraftFrame } from '@/components/CraftFrame';
@@ -65,6 +66,9 @@ export default async function CaseStudyPage({ params }: PageProps) {
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
+                <figure className="case-hero-visual">
+                  <CaseIllustration slug={study.slug} variant="hero" />
+                </figure>
               </header>
 
               <div className="prose">

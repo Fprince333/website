@@ -205,7 +205,15 @@ export function AskAgent({
       <div className="agent-thread" ref={threadRef}>
         {turns.length === 0 ? (
           <div className="agent-empty">
-            <p>Ask about Will&apos;s design system work, Figma-to-code workflows, or where he fits best.</p>
+            <div className="agent-intro">
+              <div className="agent-avatar">
+                <img src="/static/img/profile.jpg" alt="Will Smith" width={56} height={56} decoding="async" />
+              </div>
+              <div className="agent-intro-copy">
+                <p className="agent-intro-meta mono">WILL SMITH · GREENWICH, CT · REMOTE US</p>
+                <p>Ask about Will&apos;s design system work, Figma-to-code workflows, or where he fits best.</p>
+              </div>
+            </div>
             <div className="agent-starters">
               {starters.map((starter) => (
                 <button

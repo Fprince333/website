@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AskAgent, type AgentMeta } from '@/components/AskAgent';
+import { CaseIllustration } from '@/components/CaseIllustration';
 import { CraftFrame } from '@/components/CraftFrame';
 import { TrenchRun } from '@/components/TrenchRun';
 import { TriageSandbox } from '@/components/TriageSandbox';
@@ -332,20 +333,25 @@ export function CockpitHome() {
                             }
                           }}
                         >
-                          <div className="work-item-head">
-                            <p className="work-card-eyebrow mono">{study.eyebrow}</p>
-                            <h3>{study.title}</h3>
-                            <p className="work-card-meta">{study.role}</p>
-                            <p className="work-card-metric mono">{study.cardMetric}</p>
+                          <div className="work-card-visual">
+                            <CaseIllustration slug={study.slug} variant="card" />
                           </div>
-                          <p className="work-item-summary">{study.summary}</p>
-                          <div className="work-card-footer">
-                            <ul className="work-card-tags">
-                              {study.stack.map((item) => (
-                                <li key={item}>{item}</li>
-                              ))}
-                            </ul>
-                            <span className="work-open">Open case study →</span>
+                          <div className="work-item-body">
+                            <div className="work-item-head">
+                              <p className="work-card-eyebrow mono">{study.eyebrow}</p>
+                              <h3>{study.title}</h3>
+                              <p className="work-card-meta">{study.role}</p>
+                              <p className="work-card-metric mono">{study.cardMetric}</p>
+                            </div>
+                            <p className="work-item-summary">{study.summary}</p>
+                            <div className="work-card-footer">
+                              <ul className="work-card-tags">
+                                {study.stack.map((item) => (
+                                  <li key={item}>{item}</li>
+                                ))}
+                              </ul>
+                              <span className="work-open">Open case study →</span>
+                            </div>
                           </div>
                         </Link>
                       </article>
