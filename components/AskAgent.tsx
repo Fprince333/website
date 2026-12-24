@@ -212,7 +212,9 @@ export function AskAgent({
                   key={starter.label}
                   type="button"
                   className="prompt-chip"
-                  onMouseEnter={() => playSound('hover')}
+                  onPointerEnter={(event) => {
+                    if (event.pointerType === 'mouse') playSound('hover');
+                  }}
                   onClick={() => void run(starter.question)}
                 >
                   {starter.label}

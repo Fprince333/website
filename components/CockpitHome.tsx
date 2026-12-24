@@ -341,8 +341,12 @@ export function CockpitHome() {
                   className={active ? 'dock-key is-active' : 'dock-key'}
                   aria-pressed={active}
                   aria-keyshortcuts={module.shortcut}
-                  onMouseEnter={() => playSound('hover')}
-                  onPointerDown={(event) => event.currentTarget.classList.add('is-pressed')}
+                  onPointerEnter={(event) => {
+                    if (event.pointerType === 'mouse') playSound('hover');
+                  }}
+                  onPointerDown={(event) => {
+                    if (event.pointerType === 'mouse') event.currentTarget.classList.add('is-pressed');
+                  }}
                   onPointerUp={(event) => event.currentTarget.classList.remove('is-pressed')}
                   onPointerLeave={(event) => event.currentTarget.classList.remove('is-pressed')}
                   onPointerCancel={(event) => event.currentTarget.classList.remove('is-pressed')}

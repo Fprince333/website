@@ -154,14 +154,21 @@ img {
   height: auto;
 }
 
+a,
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
 a {
   color: var(--accent);
   text-underline-offset: 0.18em;
   text-decoration-thickness: 1px;
 }
 
-a:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  a:hover {
+    color: var(--ink);
+  }
 }
 
 h1,
@@ -259,9 +266,14 @@ h3 { font-size: 1.25rem; }
   align-items: center;
 }
 
-.nav a:hover,
 .nav a[aria-current="page"] {
   color: var(--ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav a:hover {
+    color: var(--ink);
+  }
 }
 
 .theme-toggle,
@@ -290,10 +302,12 @@ h3 { font-size: 1.25rem; }
   gap: 0.45rem;
 }
 
-.theme-toggle:hover,
-.btn:hover,
-.chip:hover {
-  border-color: var(--border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .theme-toggle:hover,
+  .btn:hover,
+  .chip:hover {
+    border-color: var(--border-strong);
+  }
 }
 
 .btn {
@@ -313,9 +327,11 @@ h3 { font-size: 1.25rem; }
   border-color: transparent;
 }
 
-.btn-primary:hover {
-  color: var(--accent-ink);
-  filter: brightness(1.05);
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover {
+    color: var(--accent-ink);
+    filter: brightness(1.05);
+  }
 }
 
 .btn-ghost {
@@ -369,8 +385,10 @@ main {
   align-items: center;
 }
 
-.nav-contact a:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .nav-contact a:hover {
+    color: var(--ink);
+  }
 }
 
 html:has(.cockpit-home),
@@ -1073,11 +1091,18 @@ body.trench-locked {
   font: inherit;
 }
 
-.dock-key:hover,
 .dock-key.is-active {
   border-color: var(--accent-cyan);
   background: color-mix(in srgb, var(--accent-cyan) 16%, var(--surface-raised));
   color: var(--ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dock-key:hover {
+    border-color: var(--accent-cyan);
+    background: color-mix(in srgb, var(--accent-cyan) 16%, var(--surface-raised));
+    color: var(--ink);
+  }
 }
 
 .dock-key:active,
@@ -1222,8 +1247,10 @@ body.trench-locked {
   cursor: pointer;
 }
 
-.hud-close:hover {
-  border-color: var(--border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .hud-close:hover {
+    border-color: var(--border-strong);
+  }
 }
 
 .hud-close:active,
@@ -1504,9 +1531,14 @@ body.trench-locked {
   background: #fcfaf6;
 }
 
-:root[data-theme="light"] .dock-key:hover,
 :root[data-theme="light"] .dock-key.is-active {
   background: color-mix(in srgb, var(--accent-cyan) 13%, #fcfaf6);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme="light"] .dock-key:hover {
+    background: color-mix(in srgb, var(--accent-cyan) 13%, #fcfaf6);
+  }
 }
 
 :root[data-theme="light"] .dock-key:active,
@@ -1560,8 +1592,10 @@ body.trench-locked {
   text-underline-offset: 0.22em;
 }
 
-.text-link:hover {
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .text-link:hover {
+    color: var(--accent);
+  }
 }
 
 .section {
@@ -1675,20 +1709,32 @@ body.trench-locked {
   line-height: 1.3;
 }
 
-.work-card:hover,
-.work-card:focus-within {
+.work-card:has(:focus-visible) {
   border-color: var(--border-strong);
   background: color-mix(in srgb, var(--accent-cyan) 7%, var(--surface-overlay));
 }
 
-.work-card:hover::before,
-.work-card:focus-within::before {
+.work-card:has(:focus-visible)::before {
   border-color: var(--accent-cyan);
 }
 
-.work-item:hover h3,
 .work-item:focus-visible h3 {
   color: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .work-card:hover {
+    border-color: var(--border-strong);
+    background: color-mix(in srgb, var(--accent-cyan) 7%, var(--surface-overlay));
+  }
+
+  .work-card:hover::before {
+    border-color: var(--accent-cyan);
+  }
+
+  .work-item:hover h3 {
+    color: var(--accent);
+  }
 }
 
 .work-open {
@@ -2069,8 +2115,10 @@ body.trench-locked {
   text-decoration: none;
 }
 
-.back-link:hover {
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .back-link:hover {
+    color: var(--accent);
+  }
 }
 
 .not-found {
@@ -2357,8 +2405,10 @@ body.trench-locked {
   cursor: pointer;
 }
 
-.agent-clear:hover {
-  border-color: var(--border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .agent-clear:hover {
+    border-color: var(--border-strong);
+  }
 }
 
 .agent-thread {
@@ -2407,9 +2457,11 @@ body.trench-locked {
   cursor: pointer;
 }
 
-.agent-starters .prompt-chip:hover {
-  border-color: var(--border-strong);
-  background: color-mix(in srgb, var(--accent-cyan) 8%, var(--surface-overlay));
+@media (hover: hover) and (pointer: fine) {
+  .agent-starters .prompt-chip:hover {
+    border-color: var(--border-strong);
+    background: color-mix(in srgb, var(--accent-cyan) 8%, var(--surface-overlay));
+  }
 }
 
 .agent-turns {
@@ -2453,8 +2505,10 @@ body.trench-locked {
   cursor: pointer;
 }
 
-.agent-trace button:hover {
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .agent-trace button:hover {
+    color: var(--accent);
+  }
 }
 
 .agent-trace-wait {
@@ -2522,9 +2576,11 @@ body.trench-locked {
   cursor: pointer;
 }
 
-.agent-followup:hover {
-  border-color: var(--border-strong);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .agent-followup:hover {
+    border-color: var(--border-strong);
+    color: var(--ink);
+  }
 }
 
 .agent-composer {
@@ -2708,8 +2764,10 @@ body.trench-locked {
   cursor: pointer;
 }
 
-.scenario-list button:hover {
-  border-color: var(--border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .scenario-list button:hover {
+    border-color: var(--border-strong);
+  }
 }
 
 .scenario-list button.is-active {
@@ -2955,16 +3013,6 @@ body.trench-locked {
     transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .btn:hover,
-  .prompt-chip:hover,
-  .scenario-list button:hover,
-  .icon-toggle:hover,
-  .dock-key:hover,
-  .hud-close:hover,
-  .agent-clear:hover {
-    transform: translateY(-1px);
-  }
-
   .btn:active,
   .prompt-chip:active,
   .icon-toggle:active,
@@ -2977,6 +3025,18 @@ body.trench-locked {
 
   .case-frame {
     animation: hud-deploy 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .btn:hover,
+  .prompt-chip:hover,
+  .scenario-list button:hover,
+  .icon-toggle:hover,
+  .dock-key:hover,
+  .hud-close:hover,
+  .agent-clear:hover {
+    transform: translateY(-1px);
   }
 }
 
