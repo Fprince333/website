@@ -1,5 +1,5 @@
 export function CaseArchitecture({ slug }: { slug: string }) {
-  if (slug === 'higi-design-system') {
+  if (slug === 'cross-platform-design-system') {
     return (
       <section className="case-block case-arch" aria-labelledby="arch-diagram-heading">
         <div className="case-section-head">
@@ -152,7 +152,7 @@ export function CaseArchitecture({ slug }: { slug: string }) {
           <span className="mono arch-tag">03 // FRONTEND ARCHITECTURE</span>
           <div>
             <h3>Caregiver React Implementation</h3>
-            <p>Application architecture authored on top of the token layer while writing and reviewing code daily at Higi.</p>
+            <p>Application architecture authored on top of the token layer while writing and reviewing code daily.</p>
           </div>
         </div>
       </div>

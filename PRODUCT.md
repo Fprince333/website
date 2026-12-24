@@ -27,7 +27,7 @@ Static site exported from Next.js and published on Netlify (`netlify.toml` runs 
 - Keep Netlify static export compatibility.
 - Modern Next.js, React, and TypeScript. Remove `arwes`, `emergence.js`, `moment`, `next-on-netlify`, and `react-ga`.
 - Do not invent metrics or claims. Verified case-study facts only.
-- Never call Will sole owner of the Higi design system.
+- Never call Will sole owner of the shared design system.
 - Always say "agents"; never name a specific coding-agent product.
 - Never include a Chromatic Storybook link.
 - Case-study pages are full write-ups grounded only in verified facts.

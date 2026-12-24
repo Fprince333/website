@@ -41,12 +41,12 @@ export type CaseStudy = {
 
 export const caseStudies: CaseStudy[] = [
   {
-    slug: 'higi-design-system',
+    slug: 'cross-platform-design-system',
     eyebrow: '01 // DESIGN SYSTEM',
     cardMetric: '262 stories · 9 packages',
-    title: 'Higi Cross-Platform Design System',
+    title: 'Cross-Platform Design System',
     summary:
-      'Took over leadership of the shared React and React Native component library and token architecture powering web, mobile, and connected kiosk products (262 Storybook stories across 9 consuming packages). Lewis Rhine and Corey originally started the system; Spencer Goodwine and Alex Lee continue to maintain and contribute.',
+      'Took over leadership of a shared React and React Native component library and token architecture powering web, mobile, and connected kiosk products (262 Storybook stories across 9 consuming packages). Lewis Rhine and Corey originally started the system; Spencer Goodwine and Alex Lee continue to maintain and contribute.',
     role: 'Frontend Architecture & Design Systems Lead',
     stack: ['React', 'React Native', 'Storybook', 'Design tokens'],
     highlights: [
@@ -56,7 +56,7 @@ export const caseStudies: CaseStudy[] = [
       { label: 'Stewardship', value: 'Started by Lewis Rhine & Corey; led by Will; maintained by Spencer Goodwine & Alex Lee' },
     ],
     context: [
-      'Higi ships web, mobile, and connected kiosk products that need one shared interface language. Lewis Rhine and Corey originally started the shared React and React Native design system. Will took over leadership of that system. Spencer Goodwine and Alex Lee still maintain and contribute to it.',
+      'The product suite spans web, mobile, and connected kiosk experiences that need one shared interface language. Lewis Rhine and Corey originally started the shared React and React Native design system. Will took over leadership of that system. Spencer Goodwine and Alex Lee still maintain and contribute to it.',
       'Will writes and reviews code on this system every day. The work is frontend architecture: component contracts, token boundaries, and the path from design decisions into the packages product teams consume.',
     ],
     approach: [
@@ -105,12 +105,12 @@ export const caseStudies: CaseStudy[] = [
     ],
   },
   {
-    slug: 'higi-caregiver',
+    slug: 'caregiver-app-foundation',
     eyebrow: '03 // PRODUCT FOUNDATION',
     cardMetric: 'Visual & token foundation + React architecture',
-    title: 'Higi Caregiver Visual & Token Foundation',
+    title: 'Caregiver App Visual & Token Foundation',
     summary:
-      'Stepped in to build the visual and token foundation for the Higi Caregiver app alongside its frontend architecture after the dedicated designer left a week before kickoff.',
+      'Stepped in to build the visual and token foundation for a caregiver web application alongside its frontend architecture after the dedicated designer left a week before kickoff.',
     role: 'Frontend architecture, plus the visual and token foundation',
     stack: ['React', 'Design tokens', 'Visual foundation'],
     highlights: [
@@ -120,18 +120,18 @@ export const caseStudies: CaseStudy[] = [
       { label: 'Scope note', value: 'Specific to Caregiver — not older visual direction' },
     ],
     context: [
-      'Higi Caregiver had a dedicated designer assigned to the project. That designer left a week before kickoff, which left the product without the visual and token foundation the build needed.',
-      'Will stepped in to fill that gap. He built the visual and token design foundation himself, alongside the frontend architecture. This is specific to Caregiver. It is not a claim that he directed visual design on older work, and it is not a designer-first framing of his role.',
+      'The caregiver application had a dedicated designer assigned to the project. That designer left a week before kickoff, which left the product without the visual and token foundation the build needed.',
+      'Will stepped in to fill that gap. He built the visual and token design foundation himself, alongside the frontend architecture. This is specific to the caregiver application. It is not a claim that he directed visual design on older work, and it is not a designer-first framing of his role.',
     ],
     approach: [
       'Cover the empty design seat without pretending the original plan held. The assigned designer was gone a week before kickoff, so the foundation had to be built in time for the frontend work to start from real tokens and visual rules.',
       'Build the visual foundation and the token foundation together. Color, type, and component decisions needed names and boundaries the implementation could consume, not a one-off screen pass.',
       'Keep the architecture work in the same pass. Will’s role on Caregiver is frontend architecture plus the visual and token foundation he built when the design seat was empty.',
-      'Keep the scope honest. He writes and reviews code daily at Higi. Caregiver is the project where he also built the visual and token foundation because the assigned designer left before kickoff.',
+      'Keep the scope honest. He writes and reviews code daily in his current role. Caregiver is the project where he also built the visual and token foundation because the assigned designer left before kickoff.',
     ],
     outcomes: [
       'The dedicated designer left a week before kickoff.',
-      'Will built the visual and token design foundation for Caregiver himself.',
+      'Will built the visual and token design foundation for the caregiver app himself.',
       'He did that alongside the frontend architecture for the app.',
       'The Caregiver foundation is a specific response to that gap, not a general claim about visual design ownership.',
     ],
@@ -152,7 +152,7 @@ export type ExperienceItem = {
 
 export const experience: ExperienceItem[] = [
   {
-    org: 'Higi (Modivcare)',
+    org: 'Connected Health Platform',
     role: 'Senior Software Engineer / Frontend Architecture & Design Systems Lead',
     period: 'Present',
     current: true,

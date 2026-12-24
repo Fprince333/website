@@ -211,7 +211,7 @@ export function CockpitHome() {
           <p className="horizon-kicker">DESIGN SYSTEMS · FRONTEND PLATFORM · APPLIED AI</p>
           <h1 id="hero-name">Will Smith</h1>
           <p className="horizon-line">
-            I lead frontend architecture and design systems at Higi, writing React and React Native every day, and I direct agents across tools like Figma, GitHub, and Jira.
+            I lead frontend architecture and design systems, writing React and React Native every day, and I direct agents across tools like Figma, GitHub, and Jira.
           </p>
         </TrenchRun>
       </section>

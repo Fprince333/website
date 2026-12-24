@@ -28,18 +28,17 @@ const starters = [
 ] as const;
 
 const sourceNames: Record<string, string> = {
-  ds: 'Higi DS',
+  ds: 'Design System',
   figma: 'Figma Triage',
   career: 'Experience',
   caregiver: 'Caregiver',
 };
 
 const caseHrefs: Record<string, string> = {
-  '/work/higi-design-system/': '/work/higi-design-system/',
+  '/work/cross-platform-design-system/': '/work/cross-platform-design-system/',
   '/work/figma-code-connect-agents/': '/work/figma-code-connect-agents/',
   '/work/figma-drift-to-code-connect/': '/work/figma-code-connect-agents/',
-  '/work/higi-caregiver/': '/work/higi-caregiver/',
-  '/work/higi-caregiver-foundation/': '/work/higi-caregiver/',
+  '/work/caregiver-app-foundation/': '/work/caregiver-app-foundation/',
 };
 
 async function ask(question: string): Promise<AgentPayload> {
@@ -91,7 +90,7 @@ function followUps(question: string) {
     return ['How does Will bridge Figma and React?', 'What did he build for Caregiver?'];
   }
   if (q.includes('caregiver')) {
-    return ['How does the Higi design system work?', 'Where does Will fit a Staff role?'];
+    return ['How does the cross-platform design system work?', 'Where does Will fit a Staff role?'];
   }
   return ['How does Will bridge Figma and React?', 'Pitch Will for a Staff role'];
 }
@@ -205,7 +204,7 @@ export function AskAgent({
       <div className="agent-thread" ref={threadRef}>
         {turns.length === 0 ? (
           <div className="agent-empty">
-            <p>Ask about Will&apos;s work at Higi, his Figma-to-code systems, or where he fits best.</p>
+            <p>Ask about Will&apos;s design system work, Figma-to-code workflows, or where he fits best.</p>
             <div className="agent-starters">
               {starters.map((starter) => (
                 <button
