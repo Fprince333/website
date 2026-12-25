@@ -364,8 +364,8 @@ async function askGemini(question: string, history: AgentHistoryTurn[]) {
     { type: 'user_input', content: [{ type: 'text', text: question }] },
   ];
 
-  const primary = env('GEMINI_MODEL') || 'gemini-helium';
-  const models = Array.from(new Set([primary, 'gemini-3.5-flash-lite']));
+  const primary = env('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
+  const models = Array.from(new Set([primary, 'gemini-helium']));
   let lastError: unknown = null;
 
   for (const model of models) {
