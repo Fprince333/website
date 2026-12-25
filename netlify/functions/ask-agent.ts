@@ -57,7 +57,6 @@ const GEMINI_RESPONSE_SCHEMA = {
     answer: { type: 'string' },
     card: {
       type: 'object',
-      nullable: true,
       properties: {
         kind: {
           type: 'string',
@@ -84,7 +83,7 @@ const GEMINI_RESPONSE_SCHEMA = {
       items: { type: 'string' },
     },
   },
-  required: ['traces', 'answer', 'card', 'followUps'],
+  required: ['traces', 'answer', 'followUps'],
 };
 
 function env(name: string) {
@@ -140,12 +139,15 @@ function rateLimited(ip: string) {
   return false;
 }
 
-function configuredProvider() {
-  if (env('OPENAI_API_KEY')) return 'openai' as const;
-  if (env('ANTHROPIC_API_KEY')) return 'anthropic' as const;
-  if (env('GEMINI_API_KEY')) return 'gemini' as const;
-  if (env('XAI_API_KEY')) return 'xai' as const;
-  return null;
+type Provider = 'gemini' | 'openai' | 'anthropic' | 'xai';
+
+function configuredProviders(): Provider[] {
+  const providers: Provider[] = [];
+  if (env('GEMINI_API_KEY')) providers.push('gemini');
+  if (env('OPENAI_API_KEY')) providers.push('openai');
+  if (env('ANTHROPIC_API_KEY')) providers.push('anthropic');
+  if (env('XAI_API_KEY')) providers.push('xai');
+  return providers;
 }
 
 function sanitizeHistory(raw: unknown): AgentHistoryTurn[] {
@@ -402,33 +404,40 @@ export async function handler(event: NetlifyEvent) {
   if (!question) return json(400, { error: 'Ask a question.' });
   if (question.length > MAX_CHARS) return json(400, { error: 'Keep the question under 500 characters.' });
 
-  const provider = configuredProvider();
-  if (!provider) {
+  const providers = configuredProviders();
+  if (providers.length === 0) {
     return json(200, answerLocally(question, history), { 'x-agent-source': 'preview:no-key' });
   }
 
-  try {
-    const raw =
-      provider === 'openai'
-        ? await askOpenAI(question, history)
-        : provider === 'anthropic'
-          ? await askAnthropic(question, history)
-          : provider === 'gemini'
-            ? await askGemini(question, history)
-            : await askXai(question, history);
-    const parsed = parseModelJson(raw);
-    if (!parsed) {
-      console.error(`[ask-agent] ${provider} returned non-conforming JSON`);
-      const fallback = answerLocally(question, history);
-      return json(200, { ...fallback, mode: 'preview' }, { 'x-agent-source': `preview:${provider}-invalid-json` });
+  const failures: string[] = [];
+  for (const provider of providers) {
+    try {
+      const raw =
+        provider === 'gemini'
+          ? await askGemini(question, history)
+          : provider === 'openai'
+            ? await askOpenAI(question, history)
+            : provider === 'anthropic'
+              ? await askAnthropic(question, history)
+              : await askXai(question, history);
+      const parsed = parseModelJson(raw);
+      if (!parsed) {
+        console.error(`[ask-agent] ${provider} returned non-conforming JSON`);
+        failures.push(`${provider}-invalid-json`);
+        continue;
+      }
+      return json(200, { ...parsed, mode: 'live' }, { 'x-agent-source': `live:${provider}` });
+    } catch (error) {
+      const reason =
+        error instanceof ProviderHttpError
+          ? `${provider}-${error.status}${error.code ? `-${error.code}` : ''}`
+          : `${provider}-error`;
+      console.error(`[ask-agent] ${provider} failed (${reason}):`, error instanceof Error ? error.message : 'unknown');
+      failures.push(reason);
     }
-    return json(200, { ...parsed, mode: 'live' }, { 'x-agent-source': `live:${provider}` });
-  } catch (error) {
-    const reason =
-      error instanceof ProviderHttpError
-        ? `${provider}-${error.status}${error.code ? `-${error.code}` : ''}`
-        : `${provider}-error`;
-    console.error(`[ask-agent] fallback (${reason}):`, error instanceof Error ? error.message : 'unknown');
-    return json(200, answerLocally(question, history), { 'x-agent-source': `preview:${reason}` });
   }
+
+  return json(200, answerLocally(question, history), {
+    'x-agent-source': `preview:${failures.join(',') || 'error'}`,
+  });
 }
