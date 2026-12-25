@@ -21,13 +21,27 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const study = getCaseStudy(slug);
   if (!study) return {};
+  const url = `${site.url}/work/${study.slug}/`;
+  const pageTitle = `${study.title} · ${site.name}`;
   return {
     title: study.title,
     description: study.summary,
     alternates: { canonical: `/work/${study.slug}/` },
     openGraph: {
-      title: study.title,
+      type: 'article',
+      url,
+      siteName: site.name,
+      title: pageTitle,
       description: study.summary,
+      images: [{ url: site.ogImage, width: 1200, height: 630, alt: pageTitle }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      site: '@lwilsonsmith',
+      creator: '@lwilsonsmith',
+      title: pageTitle,
+      description: study.summary,
+      images: [site.ogImage],
     },
   };
 }

@@ -4,7 +4,7 @@ export const site = {
   description:
     'Will Smith is a frontend architecture and design systems engineer in Greenwich, CT. React, React Native, design-to-code tooling, and agent workflows.',
   url: 'https://www.lwilsonsmith.com',
-  ogImage: 'https://www.lwilsonsmith.com/static/img/willsmith.jpg',
+  ogImage: 'https://www.lwilsonsmith.com/static/img/og-card.jpg',
   location: 'Greenwich, CT',
   email: 'lwilsonsmith@gmail.com',
   links: {

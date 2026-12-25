@@ -51,6 +51,19 @@ function readDensity(): DensityName {
 function applyTheme(theme: ThemeName) {
   document.documentElement.setAttribute('data-theme', theme);
   document.documentElement.style.colorScheme = theme;
+  const color = theme === 'light' ? '#f7f4ee' : '#090616';
+  const metas = document.querySelectorAll('meta[name="theme-color"]');
+  if (metas.length === 0) {
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = color;
+    document.head.appendChild(meta);
+    return;
+  }
+  metas.forEach((meta) => {
+    meta.removeAttribute('media');
+    meta.setAttribute('content', color);
+  });
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -59,7 +72,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [density, setDensityState] = useState<DensityName>('comfortable');
 
   useEffect(() => {
-    setThemeState(readTheme());
+    const initial = readTheme();
+    applyTheme(initial);
+    setThemeState(initial);
     setAccentState(readAccent());
     setDensityState(readDensity());
   }, []);
