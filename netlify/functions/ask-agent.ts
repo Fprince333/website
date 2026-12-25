@@ -311,29 +311,23 @@ async function askAnthropic(question: string, history: AgentHistoryTurn[]) {
   return data.content?.[0]?.text || '';
 }
 
-async function askGemini(question: string, history: AgentHistoryTurn[]) {
-  const inputSteps = [
-    ...history.flatMap((turn) => [
-      { type: 'user_input', content: [{ type: 'text', text: turn.question }] },
-      { type: 'model_output', content: [{ type: 'text', text: turn.answer }] },
-    ]),
-    { type: 'user_input', content: [{ type: 'text', text: question }] },
-  ];
-
+async function askGeminiModel(model: string, inputSteps: unknown[]) {
+  const thinkingLevel = model.includes('flash-lite') ? 'minimal' : 'low';
   const response = await fetch('https://generativelanguage.googleapis.com/v1/interactions', {
     method: 'POST',
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(6000),
     headers: {
       'x-goog-api-key': env('GEMINI_API_KEY'),
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model: env('GEMINI_MODEL') || 'gemini-helium',
+      model,
       store: false,
       system_instruction: systemPrompt(),
       input: inputSteps,
       generation_config: {
         temperature: 0.2,
+        thinking_level: thinkingLevel,
       },
       response_format: {
         type: 'text',
@@ -359,6 +353,35 @@ async function askGemini(question: string, history: AgentHistoryTurn[]) {
     }
   }
   return parts.join('');
+}
+
+async function askGemini(question: string, history: AgentHistoryTurn[]) {
+  const inputSteps = [
+    ...history.flatMap((turn) => [
+      { type: 'user_input', content: [{ type: 'text', text: turn.question }] },
+      { type: 'model_output', content: [{ type: 'text', text: turn.answer }] },
+    ]),
+    { type: 'user_input', content: [{ type: 'text', text: question }] },
+  ];
+
+  const primary = env('GEMINI_MODEL') || 'gemini-helium';
+  const models = Array.from(new Set([primary, 'gemini-3.5-flash-lite']));
+  let lastError: unknown = null;
+
+  for (const model of models) {
+    try {
+      const text = await askGeminiModel(model, inputSteps);
+      if (text) return text;
+    } catch (error) {
+      lastError = error;
+      console.error(
+        `[ask-agent] gemini model ${model} failed:`,
+        error instanceof Error ? error.message : 'unknown',
+      );
+    }
+  }
+
+  throw lastError ?? new Error('Gemini request failed');
 }
 
 async function askXai(question: string, history: AgentHistoryTurn[]) {
