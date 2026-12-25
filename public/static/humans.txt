@@ -1,11 +1,8 @@
-/* humanstxt.org */
-
 /* SITE */
-  Standards: ES2015, JSS, JSX
-  Components: React, Arwes
-  Software: Linux, Git, VSCode
+  Standards: HTML5, CSS custom properties, TypeScript
+  Components: React, Next.js
+  Software: Git
 
 /* TEAM */
   Will Smith
-  @lwilsonsmith
-  NYC
+  Greenwich, CT

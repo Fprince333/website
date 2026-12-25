@@ -1,3 +1,7 @@
 [build]
-  command   = "corepack enable && yarn build"
+  command   = "corepack enable && rm -rf .next out node_modules/.cache && yarn build && grep -R -q 'How to fly the trench' out && grep -R -q 'Tap to fire' out && grep -R -q 'trench-locked' out && grep -R -q 'trench-scroll-lock' out && grep -R -q 'sound-default-on' out && grep -R -q 'Architecture and approach' out && grep -R -q 'ONE IN A MILLION' out && grep -R -q 'cockpit-dock' out && grep -R -q 'DESIGN SYSTEMS' out && grep -R -q 'trench-victory-end.jpg' out && mkdir -p out/video out/images && cp public/video/trench-victory.mp4 out/video/trench-victory.mp4 && cp public/images/trench-victory-poster.jpg out/images/trench-victory-poster.jpg && cp public/images/trench-victory-end.jpg out/images/trench-victory-end.jpg && test \"$(stat -c%s out/video/trench-victory.mp4)\" = \"337117\" && test \"$(stat -c%s out/images/trench-victory-poster.jpg)\" = \"78308\" && test \"$(stat -c%s out/images/trench-victory-end.jpg)\" = \"73037\""
   publish   = "out"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
