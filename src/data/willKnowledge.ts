@@ -55,7 +55,7 @@ export const willKnowledge = {
     present:
       'Will writes and reviews code every day. He leads the shared React and React Native design system, design-to-code tooling, and agent workflows across Figma, GitHub, and Jira.',
     designSystem:
-      'The shared design system covers web apps, native mobile apps, and touch-first connected kiosk screens (including 44px minimum kiosk tap targets and WCAG AA 4.5:1 contrast): 262 Storybook stories across 9 consuming packages. Teams inspect component states, accessibility behavior, and edge cases in Storybook before upgrading. Earlier teammates originally started it. Will took over leadership, and fellow engineers continue to maintain and contribute. Will is not the sole owner.',
+      'The shared design system covers web apps, native mobile apps, and touch-first connected kiosk screens (including 44px minimum kiosk tap targets and WCAG AA 4.5:1 contrast): 262 Storybook stories across 9 consuming packages. Teams inspect component states, accessibility behavior, and edge cases in Storybook before upgrading. Earlier teammates started it; Will took over leadership and continues maintaining it with fellow engineers.',
   },
   figma: {
     pipeline:
@@ -671,7 +671,7 @@ function respondForTopic(topic: Topic, q: string, isDeepFollowUp: boolean): Agen
           mode: 'preview',
           traces: [traces.designSystem],
           answer:
-            'Earlier teammates originally started the design system. Will took over leadership and continues maintaining and evolving it alongside fellow engineers; he is not the sole owner.',
+            'Earlier teammates started it; Will took over leadership and continues maintaining it with fellow engineers.',
           card: designSystemCard,
           followUps: ['How many Storybook stories and packages?', 'How does Will bridge Figma and React?'],
         };

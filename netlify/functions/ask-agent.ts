@@ -11,7 +11,10 @@ const MAX_REQUESTS = 15;
 const MAX_CHARS = 500;
 const MAX_HISTORY_TURNS = 6;
 const MAX_HISTORY_CHARS = 600;
-const REQUEST_TIMEOUT_MS = 9000;
+const REQUEST_TIMEOUT_MS = 8000;
+const GEMINI_TIMEOUT_MS = 4500;
+const FUNCTION_BUDGET_MS = 9500;
+const MIN_PROVIDER_TIMEOUT_MS = 1200;
 const hits = new Map<string, number[]>();
 
 type NetlifyEvent = {
@@ -265,10 +268,16 @@ function parseModelJson(text: string): Omit<AgentPayload, 'mode'> | null {
   }
 }
 
-async function askOpenAI(question: string, history: AgentHistoryTurn[]) {
+function remainingTimeout(startedAt: number, preferred: number) {
+  const left = FUNCTION_BUDGET_MS - (Date.now() - startedAt);
+  if (left < MIN_PROVIDER_TIMEOUT_MS) return 0;
+  return Math.max(MIN_PROVIDER_TIMEOUT_MS, Math.min(preferred, left));
+}
+
+async function askOpenAI(question: string, history: AgentHistoryTurn[], timeoutMs: number) {
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: {
       authorization: `Bearer ${env('OPENAI_API_KEY')}`,
       'content-type': 'application/json',
@@ -287,10 +296,10 @@ async function askOpenAI(question: string, history: AgentHistoryTurn[]) {
   return data.choices?.[0]?.message?.content || '';
 }
 
-async function askAnthropic(question: string, history: AgentHistoryTurn[]) {
+async function askAnthropic(question: string, history: AgentHistoryTurn[], timeoutMs: number) {
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: {
       'x-api-key': env('ANTHROPIC_API_KEY'),
       'anthropic-version': '2023-06-01',
@@ -311,11 +320,11 @@ async function askAnthropic(question: string, history: AgentHistoryTurn[]) {
   return data.content?.[0]?.text || '';
 }
 
-async function askGeminiModel(model: string, inputSteps: unknown[]) {
+async function askGeminiModel(model: string, inputSteps: unknown[], timeoutMs: number) {
   const thinkingLevel = model.includes('flash-lite') ? 'minimal' : 'low';
   const response = await fetch('https://generativelanguage.googleapis.com/v1/interactions', {
     method: 'POST',
-    signal: AbortSignal.timeout(6000),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: {
       'x-goog-api-key': env('GEMINI_API_KEY'),
       'content-type': 'application/json',
@@ -355,7 +364,7 @@ async function askGeminiModel(model: string, inputSteps: unknown[]) {
   return parts.join('');
 }
 
-async function askGemini(question: string, history: AgentHistoryTurn[]) {
+async function askGemini(question: string, history: AgentHistoryTurn[], startedAt: number) {
   const inputSteps = [
     ...history.flatMap((turn) => [
       { type: 'user_input', content: [{ type: 'text', text: turn.question }] },
@@ -369,8 +378,13 @@ async function askGemini(question: string, history: AgentHistoryTurn[]) {
   let lastError: unknown = null;
 
   for (const model of models) {
+    const timeoutMs = remainingTimeout(startedAt, GEMINI_TIMEOUT_MS);
+    if (!timeoutMs) {
+      lastError = lastError ?? new Error('Gemini budget exhausted');
+      break;
+    }
     try {
-      const text = await askGeminiModel(model, inputSteps);
+      const text = await askGeminiModel(model, inputSteps, timeoutMs);
       if (text) return text;
     } catch (error) {
       lastError = error;
@@ -384,10 +398,10 @@ async function askGemini(question: string, history: AgentHistoryTurn[]) {
   throw lastError ?? new Error('Gemini request failed');
 }
 
-async function askXai(question: string, history: AgentHistoryTurn[]) {
+async function askXai(question: string, history: AgentHistoryTurn[], timeoutMs: number) {
   const response = await fetch('https://api.x.ai/v1/chat/completions', {
     method: 'POST',
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: {
       authorization: `Bearer ${env('XAI_API_KEY')}`,
       'content-type': 'application/json',
@@ -433,16 +447,25 @@ export async function handler(event: NetlifyEvent) {
   }
 
   const failures: string[] = [];
+  const startedAt = Date.now();
   for (const provider of providers) {
+    const timeoutMs = remainingTimeout(
+      startedAt,
+      provider === 'gemini' ? GEMINI_TIMEOUT_MS : REQUEST_TIMEOUT_MS,
+    );
+    if (!timeoutMs) {
+      failures.push(`${provider}-budget`);
+      break;
+    }
     try {
       const raw =
         provider === 'gemini'
-          ? await askGemini(question, history)
+          ? await askGemini(question, history, startedAt)
           : provider === 'openai'
-            ? await askOpenAI(question, history)
+            ? await askOpenAI(question, history, timeoutMs)
             : provider === 'anthropic'
-              ? await askAnthropic(question, history)
-              : await askXai(question, history);
+              ? await askAnthropic(question, history, timeoutMs)
+              : await askXai(question, history, timeoutMs);
       const parsed = parseModelJson(raw);
       if (!parsed) {
         console.error(`[ask-agent] ${provider} returned non-conforming JSON`);
