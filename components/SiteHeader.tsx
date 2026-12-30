@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { HeaderLinks } from '@/components/HeaderLinks';
 import { usePathname } from 'next/navigation';
 import { SoundToggle } from '@/components/SoundToggle';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -37,11 +38,7 @@ export function SiteHeader() {
             <ThemeToggle />
             <SoundToggle />
           </div>
-          <div className="nav-contact">
-            <a href="https://www.linkedin.com/in/lwilsonsmith">LinkedIn</a>
-            <a href="https://github.com/Fprince333">GitHub</a>
-            <a href="mailto:lwilsonsmith@gmail.com">Email</a>
-          </div>
+          <HeaderLinks />
         </nav>
       </div>
     </header>
