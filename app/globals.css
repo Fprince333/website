@@ -1147,19 +1147,61 @@ body.trench-locked {
   white-space: nowrap;
 }
 
-.dock-light {
-  position: absolute;
-  top: 0.34rem;
-  right: 0.38rem;
-  width: 0.38rem;
-  height: 0.38rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink-subtle) 55%, transparent);
+.cockpit-dock .dock-key {
+  min-height: 3.65rem;
+  padding: 0.3rem 0.2rem 0.8rem;
+  gap: 0.15rem;
+}
+.cockpit-dock .dock-key > svg,
+.cockpit-dock .dock-label {
+  position: relative;
+  z-index: 1;
 }
 
-.dock-key.is-active .dock-light {
-  background: var(--accent-cyan);
-  box-shadow: none;
+.cockpit-dock-keys {
+  position: relative;
+}
+
+.dock-slider {
+  position: absolute;
+  z-index: 1;
+  bottom: 5px;
+  left: 0;
+  width: calc((100% - 3px) / 4);
+  height: 3px;
+  pointer-events: none;
+  transform: translateX(calc(var(--dock-index) * (100% + 1px)));
+  opacity: 0;
+}
+
+.dock-slider::before {
+  content: "";
+  position: absolute;
+  inset: 0 18%;
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-magenta));
+  clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
+}
+
+.dock-slider.is-visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dock-slider.is-visible {
+    transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-slider,
+  .dock-slider.is-visible {
+    transition: none;
+    animation: none;
+  }
+}
+
+.cockpit-dock .dock-key.is-active > svg {
+  color: var(--accent-cyan);
 }
 
 .hud-panel {
@@ -3537,8 +3579,8 @@ body.trench-locked {
   display: inline-flex;
   align-items: center;
   gap: 0.48rem;
-  min-height: 2.5rem;
-  padding: 0.38rem 0.6rem;
+  min-height: max(2.75rem, 44px);
+  padding: 0.3rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: 2px;
   background: var(--surface-raised);
@@ -3575,8 +3617,8 @@ body.trench-locked {
 }
 
 .density-btn {
-  min-height: 2.5rem;
-  padding: 0.38rem 0.65rem;
+  min-height: max(2.75rem, 44px);
+  padding: 0.3rem 0.65rem;
   border: 1px solid var(--border);
   border-radius: 2px;
   background: var(--surface-raised);
@@ -3601,13 +3643,104 @@ body.trench-locked {
   }
 }
 
+/* Keep the Token controls card compact while giving every control a 44px target. */
+.triage-panel-controls {
+  gap: 0.65rem;
+}
+
+.triage-panel-controls label {
+  gap: 0.25rem;
+  cursor: pointer;
+}
+
 .triage-panel input[type="range"] {
+  --slider-track: color-mix(in srgb, var(--ink) 24%, var(--surface-overlay));
+  --slider-fill-color: var(--accent-cyan);
+  --slider-thumb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='44' viewBox='0 0 18 44'%3E%3Cpath d='M5 11h12v18l-4 4H1V15z' fill='%235ce1ff' stroke='%230d081c' stroke-width='2' stroke-linejoin='miter'/%3E%3Cpath d='M6.5 17h2v10h-2zm3 0h2v10h-2z' fill='%23090616'/%3E%3C/svg%3E");
+  --slider-fill-position: calc(9px + (100% - 18px) * var(--fill, 0.5));
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
   width: 100%;
-  min-height: 2.25rem;
+  height: max(2.75rem, 44px);
+  min-height: max(2.75rem, 44px);
+  margin: 0;
   border: 0;
   background: transparent;
   padding: 0;
-  accent-color: var(--accent);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+:root[data-theme="light"] .triage-panel input[type="range"] {
+  --slider-track: #cdbfc9;
+  --slider-thumb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='44' viewBox='0 0 18 44'%3E%3Cpath d='M5 11h12v18l-4 4H1V15z' fill='%23005f70' stroke='%23fcfaf6' stroke-width='2' stroke-linejoin='miter'/%3E%3Cpath d='M6.5 17h2v10h-2zm3 0h2v10h-2z' fill='%23fffaf4'/%3E%3C/svg%3E");
+}
+
+.triage-panel input[type="range"]::-webkit-slider-runnable-track {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(
+    to right,
+    var(--slider-fill-color) 0,
+    var(--slider-fill-color) var(--slider-fill-position),
+    var(--slider-track) var(--slider-fill-position),
+    var(--slider-track) 100%
+  );
+}
+
+.triage-panel input[type="range"]::-moz-range-track {
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(
+    to right,
+    var(--slider-fill-color) 0,
+    var(--slider-fill-color) var(--slider-fill-position),
+    var(--slider-track) var(--slider-fill-position),
+    var(--slider-track) 100%
+  );
+}
+
+/* The thumb's 44px-tall hit area contains a smaller, crisp angled handle. */
+.triage-panel input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 44px;
+  margin-top: -20px;
+  border: 0;
+  border-radius: 0;
+  background: var(--slider-thumb) center / 18px 44px no-repeat;
+  box-shadow: none;
+}
+
+.triage-panel input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 44px;
+  border: 0;
+  border-radius: 0;
+  background: var(--slider-thumb) center / 18px 44px no-repeat;
+  box-shadow: none;
+}
+
+.triage-panel input[type="range"]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+  border-radius: 2px;
+}
+
+@media (forced-colors: active) {
+  .triage-panel input[type="range"] {
+    forced-color-adjust: auto;
+    -webkit-appearance: auto;
+    appearance: auto;
+  }
 }
 
 .check-list {

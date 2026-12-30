@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { playSound } from '@src/lib/soundEngine';
 
 type AccentChoice = 'cyan' | 'magenta' | 'amber' | 'raw';
@@ -430,6 +430,8 @@ export function TriageSandbox() {
               min={0}
               max={20}
               value={state.radius}
+              aria-valuetext={`${state.radius}px`}
+              style={{ '--fill': state.radius / 20 } as CSSProperties}
               onChange={(event) => updateCustom({ radius: Number(event.target.value) })}
             />
           </label>
@@ -447,6 +449,8 @@ export function TriageSandbox() {
               max={56}
               step={2}
               value={state.tapTarget}
+              aria-valuetext={`${state.tapTarget}px`}
+              style={{ '--fill': (state.tapTarget - 32) / 24 } as CSSProperties}
               onChange={(event) => updateCustom({ tapTarget: Number(event.target.value) })}
             />
           </label>

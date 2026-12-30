@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore, type CSSProperties } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { CraftFrame } from '@/components/CraftFrame';
 import {
@@ -127,10 +127,17 @@ export function CockpitDock() {
 
   const activeModule: CockpitModule | null = onHome ? homeActive : onWorkDetail ? 'work' : null;
 
+  const activeIndex = modules.findIndex((module) => module.id === activeModule);
+
   return (
     <CraftFrame className="cockpit-dock">
       <nav aria-label="Cockpit command deck">
         <div className="cockpit-dock-keys">
+          <span
+            className={activeIndex >= 0 ? 'dock-slider is-visible' : 'dock-slider'}
+            aria-hidden="true"
+            style={{ '--dock-index': Math.max(0, activeIndex) } as CSSProperties}
+          />
           {modules.map((module) => {
             const active = activeModule === module.id;
             return (
@@ -154,7 +161,6 @@ export function CockpitDock() {
                   selectModule(module.id, viaKeyboard);
                 }}
               >
-                <span className="dock-light" aria-hidden="true" />
                 <ModuleIcon id={module.id} />
                 <span className="dock-label">{module.label}</span>
               </button>
